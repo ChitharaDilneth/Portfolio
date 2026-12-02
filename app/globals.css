@@ -1,26 +1,130 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --cms-primary: #000000;
+  --cms-secondary: #ececec;
+  --cms-surface: #111111;
+  --cms-dark-elevated: #222226;
+  --cms-accent: #3f3f46;
+  --cms-accent-light: #e4e4e7;
+  --cms-btn-radius: 9999px;
+  --cms-section-py: 5.5rem;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-obsidian: #000000;
+  --color-charcoal: #111111;
+  --color-silver: #d4d4d8;
+  --font-sans: var(--cms-font-sans, var(--font-plus-jakarta)), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-playfair), Georgia, serif;
+  --font-mono: var(--cms-font-mono, var(--font-jetbrains-mono)), ui-monospace, monospace;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+html {
+  scroll-behavior: smooth;
+  background-color: #080808;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
   }
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background-color: #080808;
+  color: #ffffff;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.hero-split-black {
+  clip-path: polygon(50% 0, 100% 0, 100% 100%, 42% 100%);
+}
+
+.font-editorial {
+  font-family: var(--font-playfair), Georgia, serif;
+}
+
+/* Glossy frosted dark glass pill (navbar) */
+.glass-nav-pill {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0.08) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 4px 14px rgba(0, 0, 0, 0.4);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.glass-nav-pill:hover {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.32) 0%, rgba(255, 255, 255, 0.14) 100%);
+  border-color: rgba(255, 255, 255, 0.45);
+}
+
+/* Frosted metallic silver-grey tile (hero right grid) */
+.silver-glass-tile {
+  background: linear-gradient(180deg, #e4e4e7 0%, #a1a1aa 100%);
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.85), 0 8px 22px rgba(0, 0, 0, 0.55);
+}
+
+.silver-glass-tile:hover {
+  background: linear-gradient(180deg, #ffffff 0%, #d4d4d8 100%);
+  box-shadow: inset 0 1px 2px rgba(255, 255, 255, 1), 0 10px 28px rgba(255, 255, 255, 0.18);
+}
+
+/* Soft elevated light tile (hero left social icons) */
+.light-glass-tile {
+  background: linear-gradient(180deg, #ffffff 0%, #f4f4f5 100%);
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.09);
+}
+
+.light-glass-tile:hover {
+  background: #ffffff;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.14);
+}
+
+/* Dark glassmorphic cards for sections */
+.glass-card {
+  background: rgba(255, 255, 255, 0.045);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+}
+
+.glass-card-hover {
+  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.3s ease,
+    box-shadow 0.3s ease,
+    background-color 0.3s ease;
+}
+
+.glass-card-hover:hover {
+  transform: translateY(-4px);
+  border-color: rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.075);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6), 0 0 28px rgba(255, 255, 255, 0.07);
+}
+
+.silver-glow-btn {
+  box-shadow: 0 6px 24px rgba(255, 255, 255, 0.14);
+}
+
+.silver-glow-btn:hover {
+  box-shadow: 0 8px 30px rgba(255, 255, 255, 0.26);
+}
+
+::selection {
+  background-color: #e4e4e7;
+  color: #09090b;
+  -webkit-text-fill-color: #09090b;
+}
+
+.light-selection::selection,
+.light-selection *::selection {
+  background-color: #18181b;
+  color: #ffffff;
+  -webkit-text-fill-color: #ffffff;
 }

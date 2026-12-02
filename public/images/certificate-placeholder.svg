@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 560" fill="none">
+  <rect width="800" height="560" fill="#0B0B10"/>
+  <rect x="36" y="36" width="728" height="488" rx="22" fill="#111116" stroke="#FFFFFF" stroke-opacity="0.12" stroke-width="2"/>
+  <rect x="64" y="64" width="672" height="432" rx="14" stroke="#9565FF" stroke-opacity="0.4" stroke-width="2" stroke-dasharray="8 6"/>
+  <circle cx="400" cy="186" r="46" fill="#9565FF" fill-opacity="0.18" stroke="#C4B5FD" stroke-width="2.5"/>
+  <path d="M384 186L396 198L418 175" stroke="#C4B5FD" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="230" y="264" width="340" height="18" rx="6" fill="#FFFFFF" fill-opacity="0.9"/>
+  <rect x="280" y="302" width="240" height="12" rx="6" fill="#A1A1AA" fill-opacity="0.5"/>
+  <rect x="305" y="352" width="190" height="38" rx="19" fill="#9565FF" fill-opacity="0.2" stroke="#9565FF" stroke-opacity="0.5"/>
+  <text x="400" y="376" text-anchor="middle" fill="#C4B5FD" font-family="sans-serif" font-size="13" font-weight="600">VERIFIED CREDENTIAL</text>
+</svg>

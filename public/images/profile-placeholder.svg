@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" fill="none">
+  <rect width="600" height="600" rx="300" fill="#111111"/>
+  <circle cx="300" cy="300" r="286" stroke="#9565FF" stroke-opacity="0.35" stroke-width="2" stroke-dasharray="10 10"/>
+  <circle cx="300" cy="224" r="78" fill="#1A1A22" stroke="#C4B5FD" stroke-opacity="0.6" stroke-width="3"/>
+  <path d="M168 456C168 383.098 227.098 324 300 324C372.902 324 432 383.098 432 456V492H168V456Z" fill="#1A1A22" stroke="#9565FF" stroke-opacity="0.5" stroke-width="3"/>
+  <circle cx="468" cy="142" r="5" fill="#C4B5FD"/>
+  <circle cx="136" cy="184" r="3" fill="#FFFFFF" fill-opacity="0.6"/>
+  <text x="300" y="534" text-anchor="middle" fill="#A1A1AA" font-family="sans-serif" font-size="16" font-weight="600">Profile Photo</text>
+</svg>

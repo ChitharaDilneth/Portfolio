@@ -1,0 +1,10 @@
+export { Admin, type IAdmin } from "./Admin";
+export { Profile, type IProfile } from "./Profile";
+export { Education, type IEducation } from "./Education";
+export { Skill, type ISkill } from "./Skill";
+export { Project, type IProject } from "./Project";
+export { Certificate, type ICertificate } from "./Certificate";
+export { Experience, type IExperience } from "./Experience";
+export { Message, type IMessage } from "./Message";
+export { SocialLink, type ISocialLink } from "./SocialLink";
+export { SiteSettings, type ISiteSettings } from "./SiteSettings";
