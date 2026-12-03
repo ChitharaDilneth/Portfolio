@@ -2,10 +2,9 @@
 
 import { motion, useReducedMotion } from "framer-motion";
 import { Mail } from "lucide-react";
-import Image from "next/image";
 import type { CSSProperties } from "react";
+import { PortfolioImage } from "@/components/PortfolioImage";
 import { GithubIcon, LinkedinIcon, TechIcon } from "@/components/TechIcon";
-import { optimizeCloudinaryUrl } from "@/lib/cloudinary-url";
 import { DEFAULT_PROFILE, DEFAULT_SITE_SETTINGS } from "@/lib/default-data";
 import { resolveSectionSurface } from "@/lib/section-styles";
 import type {
@@ -147,16 +146,13 @@ export function Hero({
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 opacity-12"
         >
-          <Image
-            src={optimizeCloudinaryUrl(appearance.heroBackgroundImageUrl, {
-              width: 1920,
-              crop: "limit",
-            })}
+          <PortfolioImage
+            src={appearance.heroBackgroundImageUrl}
             alt=""
             fill
-            unoptimized={Boolean(
-              appearance.heroBackgroundImageUrl.startsWith("/uploads/")
-            )}
+            hideOnError
+            optimize={{ width: 1920, crop: "limit" }}
+            sizes="100vw"
             className="object-cover"
           />
         </div>
@@ -299,14 +295,12 @@ export function Hero({
                             >
                               {item.iconUrl ? (
                                 <div className="relative h-5 w-5 sm:h-6 sm:w-6 lg:h-[26px] lg:w-[26px] xl:h-7 xl:w-7">
-                                  <Image
-                                    src={optimizeCloudinaryUrl(item.iconUrl, {
-                                      width: 96,
-                                      crop: "limit",
-                                    })}
+                                  <PortfolioImage
+                                    src={item.iconUrl}
                                     alt={item.name}
                                     fill
-                                    unoptimized={Boolean(item.iconUrl.startsWith("/uploads/"))}
+                                    hideOnError
+                                    optimize={{ width: 96, crop: "limit" }}
                                     sizes="28px"
                                     className="object-contain"
                                   />
@@ -369,14 +363,12 @@ export function Hero({
                             >
                               {item.iconUrl ? (
                                 <div className="relative h-5 w-5 sm:h-6 sm:w-6 lg:h-[26px] lg:w-[26px] xl:h-7 xl:w-7">
-                                  <Image
-                                    src={optimizeCloudinaryUrl(item.iconUrl, {
-                                      width: 96,
-                                      crop: "limit",
-                                    })}
+                                  <PortfolioImage
+                                    src={item.iconUrl}
                                     alt={item.name}
                                     fill
-                                    unoptimized={Boolean(item.iconUrl.startsWith("/uploads/"))}
+                                    hideOnError
+                                    optimize={{ width: 96, crop: "limit" }}
                                     sizes="28px"
                                     className="object-contain"
                                   />
@@ -402,15 +394,13 @@ export function Hero({
 
             {/* Center Untouched Profile Photograph */}
             <div className="relative z-20 aspect-[3/4] w-[126px] overflow-hidden rounded-[1.5rem] bg-[#000000] ring-1 ring-purple-300/30 shadow-[0_24px_65px_rgba(0,0,0,0.68),0_0_50px_rgba(139,92,246,0.3)] sm:w-[186px] sm:rounded-[1.75rem] lg:w-[224px] xl:w-[264px]">
-              <Image
-                src={optimizeCloudinaryUrl(
-                  profile.profileImageUrl || "/images/profile-placeholder.svg",
-                  { width: 900, crop: "limit" }
-                )}
+              <PortfolioImage
+                src={profile.profileImageUrl || "/images/profile-placeholder.svg"}
+                fallbackSrc="/images/profile-placeholder.svg"
                 alt={`${profile.fullName} — ${profile.title}`}
                 fill
                 priority
-                unoptimized={Boolean(profile.profileImageUrl?.startsWith("/uploads/"))}
+                optimize={{ width: 900, crop: "limit" }}
                 sizes="(max-width: 640px) 136px, (max-width: 1024px) 204px, 280px"
                 style={
                   imgTransform

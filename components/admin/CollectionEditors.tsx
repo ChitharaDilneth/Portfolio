@@ -818,6 +818,8 @@ export function ExperienceManager({
         location: "",
         description: "",
         highlightsText: "",
+        imageUrl: "",
+        imagePublicId: "",
         order: initialItems.length,
       })}
       toDraft={(item) => ({
@@ -830,6 +832,8 @@ export function ExperienceManager({
         location: item.location || "",
         description: item.description,
         highlightsText: item.highlights.join("\n"),
+        imageUrl: item.imageUrl || "",
+        imagePublicId: item.imagePublicId || "",
         order: item.order,
       })}
       transformPayload={(d) => ({
@@ -842,12 +846,29 @@ export function ExperienceManager({
         location: d.location,
         description: d.description,
         highlights: linesToArray(d.highlightsText),
+        imageUrl: d.imageUrl || "",
+        imagePublicId: d.imagePublicId || "",
         order: Number(d.order || 0),
       })}
       columns={[
         {
           header: "Role / Activity",
-          render: (x) => <span className="font-semibold text-[#111111]">{x.title}</span>,
+          render: (x) => (
+            <div className="flex items-center gap-2.5">
+              {x.imageUrl ? (
+                <div className="relative h-9 w-12 shrink-0 overflow-hidden rounded-lg border border-zinc-200 bg-zinc-100">
+                  <Image
+                    src={x.imageUrl}
+                    alt={x.title}
+                    fill
+                    sizes="48px"
+                    className="object-cover"
+                  />
+                </div>
+              ) : null}
+              <span className="font-semibold text-[#111111]">{x.title}</span>
+            </div>
+          ),
         },
         { header: "Organisation", render: (x) => x.organization },
         { header: "Type", render: (x) => x.type },
@@ -947,6 +968,18 @@ export function ExperienceManager({
               value={String(d.highlightsText || "")}
               onChange={(e) => setD({ ...d, highlightsText: e.target.value })}
               className="w-full rounded-xl border border-zinc-300 p-3 text-sm outline-none focus:border-[#8B5CF6]"
+            />
+          </div>
+          <div className="sm:col-span-2">
+            <FileUploadField
+              label="Experience Image / Organisation Banner (Optional)"
+              folder="experience"
+              accept="image/jpeg,image/png,image/webp,image/avif"
+              value={String(d.imageUrl || "")}
+              onChangeUrl={(url) => setD({ ...d, imageUrl: url })}
+              onUploaded={({ url, publicId }) =>
+                setD({ ...d, imageUrl: url, imagePublicId: publicId })
+              }
             />
           </div>
         </div>

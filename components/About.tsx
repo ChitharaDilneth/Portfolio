@@ -1,11 +1,10 @@
 "use client";
 
-import Image from "next/image";
 import type { CSSProperties } from "react";
 import { EditorialCardFrame, SectionReveal } from "@/components/MotionPrimitives";
+import { PortfolioImage } from "@/components/PortfolioImage";
 import { SectionPurpleBackdrop } from "@/components/SectionDividerBadge";
 import { resolveAboutCardIcon, type AboutCardIconKey } from "@/lib/about-icons";
-import { optimizeCloudinaryUrl } from "@/lib/cloudinary-url";
 import { resolveSectionSurface } from "@/lib/section-styles";
 import type {
   AboutCardData,
@@ -130,15 +129,13 @@ export function About({ profile, sectionConfig, appearance }: AboutProps) {
           >
             {activeBannerUrl && (
               <div className="relative mx-auto mt-7 aspect-[16/6] max-w-3xl overflow-hidden rounded-2xl border border-white/10">
-                <Image
-                  src={optimizeCloudinaryUrl(activeBannerUrl, {
-                    width: 1400,
-                    crop: "limit",
-                  })}
+                <PortfolioImage
+                  src={activeBannerUrl}
                   alt={profile.fullName}
                   fill
+                  hideOnError
+                  optimize={{ width: 1400, crop: "limit" }}
                   sizes="(max-width: 768px) 95vw, 768px"
-                  unoptimized={Boolean(activeBannerUrl.startsWith("/uploads/"))}
                   style={(() => {
                     if (!activeBannerTransform) return undefined;
                     const tf: string[] = [];

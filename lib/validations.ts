@@ -249,6 +249,8 @@ export const experienceSchema = z.object({
   location: z.string().trim().max(120).optional().default(""),
   description: z.string().trim().min(10, "Description is required").max(2000),
   highlights: z.array(z.string().trim().min(1).max(240)).max(10).default([]),
+  imageUrl: safeUrlSchema.optional().default(""),
+  imagePublicId: z.string().trim().max(200).optional().default(""),
   order: z.coerce.number().int().min(0).max(999).default(0),
 });
 

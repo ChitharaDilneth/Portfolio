@@ -10,13 +10,12 @@ import {
   Star,
   X,
 } from "lucide-react";
-import Image from "next/image";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { EditorialCardFrame, SectionReveal } from "@/components/MotionPrimitives";
+import { PortfolioImage } from "@/components/PortfolioImage";
 import { SectionPurpleBackdrop } from "@/components/SectionDividerBadge";
 import { GithubIcon } from "@/components/TechIcon";
-import { optimizeCloudinaryUrl } from "@/lib/cloudinary-url";
 import { resolveSectionSurface } from "@/lib/section-styles";
 import type {
   AppearanceSettings,
@@ -148,14 +147,12 @@ export function Projects({ projects, sectionConfig }: ProjectsProps) {
                   >
                     <article className="glass-card-hover group flex h-full flex-col overflow-hidden rounded-2xl border border-white/[0.1] bg-[#141417]/95 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
                       <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#0a0a0c]">
-                        <Image
-                          src={optimizeCloudinaryUrl(
-                            project.thumbnailUrl || "/images/project-placeholder.svg",
-                            { width: 960, crop: "limit" }
-                          )}
+                        <PortfolioImage
+                          src={project.thumbnailUrl || "/images/project-placeholder.svg"}
+                          fallbackSrc="/images/project-placeholder.svg"
                           alt={project.title}
                           fill
-                          unoptimized={Boolean(project.thumbnailUrl?.startsWith("/uploads/"))}
+                          optimize={{ width: 960, crop: "limit" }}
                           sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
                           className="object-cover transition-transform duration-500 group-hover:scale-105"
                         />
@@ -302,14 +299,12 @@ export function Projects({ projects, sectionConfig }: ProjectsProps) {
               </div>
 
               <div className="relative mt-5 aspect-[16/9] w-full overflow-hidden rounded-2xl border border-white/10 bg-[#080808]">
-                <Image
-                  src={optimizeCloudinaryUrl(
-                    activeProject.thumbnailUrl || "/images/project-placeholder.svg",
-                    { width: 1280, crop: "limit" }
-                  )}
+                <PortfolioImage
+                  src={activeProject.thumbnailUrl || "/images/project-placeholder.svg"}
+                  fallbackSrc="/images/project-placeholder.svg"
                   alt={activeProject.title}
                   fill
-                  unoptimized={Boolean(activeProject.thumbnailUrl?.startsWith("/uploads/"))}
+                  optimize={{ width: 1280, crop: "limit" }}
                   sizes="(max-width: 768px) 95vw, 640px"
                   className="object-cover"
                 />

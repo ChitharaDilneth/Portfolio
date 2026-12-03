@@ -11,12 +11,11 @@ import {
   Server,
   type LucideIcon,
 } from "lucide-react";
-import Image from "next/image";
 import { useMemo, useState } from "react";
 import { EditorialCardFrame, SectionReveal } from "@/components/MotionPrimitives";
+import { PortfolioImage } from "@/components/PortfolioImage";
 import { SectionPurpleBackdrop } from "@/components/SectionDividerBadge";
 import { TechIcon } from "@/components/TechIcon";
-import { optimizeCloudinaryUrl } from "@/lib/cloudinary-url";
 import { resolveSectionSurface } from "@/lib/section-styles";
 import {
   SKILL_CATEGORIES,
@@ -162,14 +161,12 @@ export function Skills({ skills, sectionConfig }: SkillsProps) {
                           >
                             <span className="relative flex h-5 w-5 shrink-0 items-center justify-center overflow-hidden text-zinc-200 transition-transform group-hover:scale-105">
                               {skill.iconUrl ? (
-                                <Image
-                                  src={optimizeCloudinaryUrl(skill.iconUrl, {
-                                    width: 64,
-                                    crop: "limit",
-                                  })}
+                                <PortfolioImage
+                                  src={skill.iconUrl}
                                   alt={skill.name}
                                   fill
-                                  unoptimized={Boolean(skill.iconUrl.startsWith("/uploads/"))}
+                                  hideOnError
+                                  optimize={{ width: 64, crop: "limit" }}
                                   sizes="20px"
                                   className="object-contain"
                                 />

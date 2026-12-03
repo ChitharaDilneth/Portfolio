@@ -2,11 +2,10 @@
 
 import { AnimatePresence, motion } from "framer-motion";
 import { Download, Menu, X } from "lucide-react";
-import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { optimizeCloudinaryUrl } from "@/lib/cloudinary-url";
+import { PortfolioImage } from "@/components/PortfolioImage";
 import { DEFAULT_SITE_SETTINGS } from "@/lib/default-data";
 import type { NavItemConfig } from "@/types/portfolio";
 
@@ -111,11 +110,12 @@ export function Navbar({
         >
           {logoUrl ? (
             <div className="relative h-9 w-9 overflow-hidden rounded-xl border border-black/10 bg-white/80 p-1">
-              <Image
-                src={optimizeCloudinaryUrl(logoUrl, { width: 120, crop: "limit" })}
+              <PortfolioImage
+                src={logoUrl}
                 alt={fullName}
                 fill
-                unoptimized={Boolean(logoUrl.startsWith("/uploads/"))}
+                hideOnError
+                optimize={{ width: 120, crop: "limit" }}
                 sizes="36px"
                 className="object-contain"
               />

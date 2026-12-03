@@ -2,6 +2,7 @@
 
 import { Briefcase, Calendar, MapPin } from "lucide-react";
 import { EditorialCardFrame, SectionReveal } from "@/components/MotionPrimitives";
+import { PortfolioImage } from "@/components/PortfolioImage";
 import { SectionPurpleBackdrop } from "@/components/SectionDividerBadge";
 import { resolveSectionSurface } from "@/lib/section-styles";
 import type {
@@ -49,8 +50,21 @@ export function Experience({
                   delay={idx * 0.05}
                   className="w-full md:w-[calc(50%-0.625rem)] lg:w-[calc(33.333%-0.85rem)] max-w-[440px]"
                 >
-                  <article className="glass-card-hover flex h-full flex-col justify-between rounded-2xl border border-white/[0.1] bg-[#141417]/95 p-6 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
+                  <article className="glass-card-hover flex h-full flex-col justify-between overflow-hidden rounded-2xl border border-white/[0.1] bg-[#141417]/95 p-6 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
                     <div>
+                      {exp.imageUrl && (
+                        <div className="relative mb-5 aspect-[16/9] w-full overflow-hidden rounded-xl border border-white/[0.08] bg-[#0c0c10]">
+                          <PortfolioImage
+                            src={exp.imageUrl}
+                            alt={`${exp.title} — ${exp.organization}`}
+                            fill
+                            hideOnError
+                            optimize={{ width: 800, crop: "limit" }}
+                            sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 400px"
+                            className="object-cover"
+                          />
+                        </div>
+                      )}
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-white/[0.14] bg-white/[0.06] text-white">
                           <Briefcase className="h-4 w-4" />

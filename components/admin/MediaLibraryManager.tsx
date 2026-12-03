@@ -76,6 +76,7 @@ export function MediaLibraryManager({
   const [uploadFolder, setUploadFolder] = useState<CloudinaryFolder>("portfolio/projects");
   const [uploading, setUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
+  const [migrating, setMigrating] = useState(false);
   const [replacingId, setReplacingId] = useState<string | null>(null);
   const [editingAsset, setEditingAsset] = useState<MediaAssetDTO | null>(null);
   const [previewAsset, setPreviewAsset] = useState<MediaAssetDTO | null>(null);
@@ -260,6 +261,49 @@ export function MediaLibraryManager({
     }
   }
 
+  const localAssets = assets.filter(
+    (a) => a.storage === "local" || a.url.startsWith("/uploads/")
+  );
+
+  async function handleMigrateLocalAssets() {
+    setMigrating(true);
+    setFeedback(null);
+    try {
+      const res = await fetch("/api/media/migrate", { method: "POST" });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        setFeedback({
+          type: "error",
+          text: json.error || "Failed to migrate local assets to Cloudinary.",
+        });
+        return;
+      }
+      const { migratedCount, reusedCount, updatedReferencesCount, skippedMissingFiles } =
+        json.data as {
+          migratedCount: number;
+          reusedCount: number;
+          updatedReferencesCount: number;
+          skippedMissingFiles: Array<{ url: string }>;
+        };
+      const skippedText =
+        skippedMissingFiles.length > 0
+          ? ` (${skippedMissingFiles.length} missing local files skipped cleanly.)`
+          : "";
+      setFeedback({
+        type: "success",
+        text: `Migrated ${migratedCount} local files to Cloudinary (${reusedCount} deduplicated, ${updatedReferencesCount} portfolio references updated).${skippedText}`,
+      });
+      await loadAssets(true);
+    } catch {
+      setFeedback({
+        type: "error",
+        text: "Network error while migrating local media to Cloudinary.",
+      });
+    } finally {
+      setMigrating(false);
+    }
+  }
+
   const getAssetFolder = (a: MediaAssetDTO): CloudinaryFolder =>
     (a.folder as CloudinaryFolder) || resolveCloudinaryFolder(a.category);
 
@@ -375,6 +419,40 @@ export function MediaLibraryManager({
             className="rounded-full p-1 opacity-70 hover:opacity-100"
           >
             <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
+
+      {!onSelectMode && localAssets.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50/90 p-3.5 text-xs text-amber-950">
+          <div className="flex items-start gap-2.5">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+            <div>
+              <p className="font-bold">
+                {localAssets.length} legacy local `/uploads/` asset{localAssets.length === 1 ? "" : "s"} detected
+              </p>
+              <p className="text-amber-800">
+                Migrate existing local images to Cloudinary so they load reliably on Vercel production.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            disabled={migrating}
+            onClick={handleMigrateLocalAssets}
+            className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#111111] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#8B5CF6] disabled:opacity-60"
+          >
+            {migrating ? (
+              <>
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                Migrating...
+              </>
+            ) : (
+              <>
+                <Cloud className="h-3.5 w-3.5" />
+                Migrate to Cloudinary
+              </>
+            )}
           </button>
         </div>
       )}
@@ -520,6 +598,12 @@ export function MediaLibraryManager({
                       src={thumbUrl}
                       alt={asset.altText || asset.title}
                       loading="lazy"
+                      onError={(e) => {
+                        const img = e.currentTarget;
+                        if (img.dataset.fallbackApplied) return;
+                        img.dataset.fallbackApplied = "1";
+                        img.src = "/images/project-placeholder.svg";
+                      }}
                       className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
                     />
                   )}

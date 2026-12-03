@@ -1,12 +1,14 @@
 import type { NextRequest } from "next/server";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { getAdminSession, hasAdminPermission } from "@/lib/auth";
-import { resolveCloudinaryFolder } from "@/lib/cloudinary-url";
+import { isCloudinaryConfigured, listCloudinaryResources } from "@/lib/cloudinary";
+import { folderToMediaCategory, resolveCloudinaryFolder } from "@/lib/cloudinary-url";
 import { buildAllMediaUsageMap } from "@/lib/media-usage";
 import { dbConnect, isDatabaseConfigured } from "@/lib/mongodb";
 import { mediaAssetCreateSchema } from "@/lib/validations";
 import { Certificate } from "@/models/Certificate";
 import { Education } from "@/models/Education";
+import { Experience } from "@/models/Experience";
 import { MediaAsset } from "@/models/MediaAsset";
 import { Profile } from "@/models/Profile";
 import { Project } from "@/models/Project";
@@ -33,20 +35,22 @@ async function requireMediaAccess() {
   return { session, response: null };
 }
 
-/** Syncs existing portfolio image URLs (excluding starter SVGs) into MediaAsset if not registered yet. */
+/** Syncs existing Cloudinary resources & portfolio image URLs (excluding starter SVGs) into MediaAsset. */
 async function syncExistingPortfolioMedia(uploadedById: string) {
-  const [profile, education, projects, certs, skills, settings, existingAssets] =
+  const [profile, education, projects, certs, experiences, skills, settings, existingAssets] =
     await Promise.all([
       Profile.findOne().sort({ updatedAt: -1 }).lean(),
       Education.find().select("institution degree coverImageUrl coverImagePublicId").lean(),
       Project.find().select("title thumbnailUrl thumbnailPublicId").lean(),
       Certificate.find().select("name fileUrl filePublicId fileType").lean(),
+      Experience.find().select("title organization imageUrl imagePublicId").lean(),
       Skill.find().select("name iconUrl iconPublicId").lean(),
       SiteSettings.findOne().sort({ updatedAt: -1 }).lean(),
-      MediaAsset.find().select("url").lean(),
+      MediaAsset.find().select("url publicId").lean(),
     ]);
 
   const seen = new Set(existingAssets.map((a) => a.url));
+  const seenPublicIds = new Set(existingAssets.map((a) => a.publicId).filter(Boolean));
   const candidates: Array<{
     title: string;
     url: string;
@@ -55,8 +59,46 @@ async function syncExistingPortfolioMedia(uploadedById: string) {
     category: MediaCategory;
     fileType: "image" | "pdf";
     resourceType: "image" | "raw";
+    format?: string;
+    bytes?: number;
+    width?: number;
+    height?: number;
     storage: "cloudinary" | "local";
+    metadata?: Record<string, unknown>;
   }> = [];
+
+  if (isCloudinaryConfigured()) {
+    try {
+      const remoteResources = await listCloudinaryResources(200);
+      for (const remote of remoteResources) {
+        if (seen.has(remote.url) || seenPublicIds.has(remote.publicId)) continue;
+        seen.add(remote.url);
+        seenPublicIds.add(remote.publicId);
+        const baseName =
+          remote.publicId.split("/").pop()?.replace(/[_-]+/g, " ").trim() ||
+          "Cloudinary Asset";
+        candidates.push({
+          title: baseName.slice(0, 160),
+          url: remote.url,
+          publicId: remote.publicId,
+          folder: remote.folder,
+          category: folderToMediaCategory(remote.folder),
+          fileType: remote.fileType,
+          resourceType: remote.resourceType,
+          format: remote.format,
+          bytes: remote.bytes,
+          width: remote.width,
+          height: remote.height,
+          storage: "cloudinary",
+          metadata: {
+            syncedFromCloudinary: true,
+          },
+        });
+      }
+    } catch (err) {
+      console.warn("[Cloudinary Sync Warning]", err);
+    }
+  }
 
   const maybePush = (
     url: string | undefined,
@@ -117,6 +159,14 @@ async function syncExistingPortfolioMedia(uploadedById: string) {
   }
   for (const c of certs) {
     maybePush(c.fileUrl, c.name, "certificates", c.filePublicId, c.fileType);
+  }
+  for (const ex of experiences) {
+    maybePush(
+      ex.imageUrl,
+      `${ex.title} (${ex.organization})`,
+      "general",
+      ex.imagePublicId
+    );
   }
   for (const s of skills) {
     maybePush(s.iconUrl, `${s.name} Icon`, "icons", s.iconPublicId);

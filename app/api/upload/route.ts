@@ -25,6 +25,7 @@ const VALID_FOLDERS = new Set<string>([
   "icons",
   "branding",
   "section-background",
+  "experience",
   "general",
   "other",
   "portfolio/profile",

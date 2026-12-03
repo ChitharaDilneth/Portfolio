@@ -81,10 +81,8 @@ export function revalidatePortfolioPaths() {
   try {
     revalidateTag("portfolio", "max");
   } catch {
-    // Ignore outside request/Next cache context (e.g. unit tests)
+    // Ignore outside request/Next cache context (e.g. unit tests or CLI scripts)
   }
-  revalidatePath("/", "layout");
-  revalidatePath("/projects/[slug]", "page");
   const paths = [
     "/",
     "/about",
@@ -94,7 +92,13 @@ export function revalidatePortfolioPaths() {
     "/certificates",
     "/contact",
   ];
-  for (const path of paths) {
-    revalidatePath(path);
+  try {
+    revalidatePath("/", "layout");
+    revalidatePath("/projects/[slug]", "page");
+    for (const path of paths) {
+      revalidatePath(path);
+    }
+  } catch {
+    // Ignore outside request/Next cache context (e.g. unit tests or CLI scripts)
   }
 }

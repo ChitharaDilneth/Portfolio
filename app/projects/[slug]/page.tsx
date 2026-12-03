@@ -1,11 +1,10 @@
 import { ArrowLeft, Calendar, ExternalLink, FolderGit2, Star } from "lucide-react";
 import type { Metadata } from "next";
-import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { PortfolioImage } from "@/components/PortfolioImage";
 import { PortfolioShell } from "@/components/PortfolioShell";
 import { GithubIcon } from "@/components/TechIcon";
-import { optimizeCloudinaryUrl } from "@/lib/cloudinary-url";
 import { getPortfolioData, getProjectBySlugOrId } from "@/lib/portfolio-data";
 
 export const dynamic = "force-dynamic";
@@ -111,15 +110,13 @@ export default async function ProjectDetailPage({ params }: ProjectDetailProps) 
           </div>
 
           <div className="relative mt-10 aspect-[16/9] w-full overflow-hidden rounded-3xl border border-white/10 bg-[#111111] shadow-2xl">
-            <Image
-              src={optimizeCloudinaryUrl(
-                project.thumbnailUrl || "/images/project-placeholder.svg",
-                { width: 1400, crop: "limit" }
-              )}
+            <PortfolioImage
+              src={project.thumbnailUrl || "/images/project-placeholder.svg"}
+              fallbackSrc="/images/project-placeholder.svg"
               alt={project.title}
               fill
               priority
-              unoptimized={Boolean(project.thumbnailUrl?.startsWith("/uploads/"))}
+              optimize={{ width: 1400, crop: "limit" }}
               sizes="(max-width: 1024px) 95vw, 896px"
               className="object-cover"
             />

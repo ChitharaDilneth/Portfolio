@@ -2,11 +2,10 @@
 
 import { AnimatePresence, motion } from "framer-motion";
 import { Award, Calendar, ExternalLink, Eye, FileText, X } from "lucide-react";
-import Image from "next/image";
 import { useState } from "react";
 import { SectionHeader, SectionReveal } from "@/components/MotionPrimitives";
+import { PortfolioImage } from "@/components/PortfolioImage";
 import { SectionPurpleBackdrop } from "@/components/SectionDividerBadge";
-import { optimizeCloudinaryUrl } from "@/lib/cloudinary-url";
 import { resolveGlassCardClass, resolveSectionSurface } from "@/lib/section-styles";
 import type {
   AppearanceSettings,
@@ -76,25 +75,22 @@ export function Certificates({
                     </div>
                   ) : (
                     <>
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={optimizeCloudinaryUrl(
-                          cert.fileUrl || "/images/certificate-placeholder.svg",
-                          { width: 480, crop: "limit" }
-                        )}
+                      <PortfolioImage
+                        src={cert.fileUrl || "/images/certificate-placeholder.svg"}
+                        fallbackSrc="/images/certificate-placeholder.svg"
                         alt=""
                         aria-hidden="true"
-                        loading="lazy"
-                        className="pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover opacity-25 blur-xl"
+                        fill
+                        optimize={{ width: 480, crop: "limit" }}
+                        sizes="(max-width: 768px) 100vw, 33vw"
+                        className="pointer-events-none scale-110 object-cover opacity-25 blur-xl"
                       />
-                      <Image
-                        src={optimizeCloudinaryUrl(
-                          cert.fileUrl || "/images/certificate-placeholder.svg",
-                          { width: 880, crop: "limit" }
-                        )}
+                      <PortfolioImage
+                        src={cert.fileUrl || "/images/certificate-placeholder.svg"}
+                        fallbackSrc="/images/certificate-placeholder.svg"
                         alt={cert.name}
                         fill
-                        unoptimized={Boolean(cert.fileUrl?.startsWith("/uploads/"))}
+                        optimize={{ width: 880, crop: "limit" }}
                         sizes="(max-width: 768px) 100vw, 33vw"
                         className="relative z-[1] object-contain p-2"
                       />
@@ -215,14 +211,12 @@ export function Certificates({
                 </div>
               ) : (
                 <div className="relative aspect-[16/11] w-full overflow-hidden rounded-2xl border border-white/10 bg-[#080808]">
-                  <Image
-                    src={optimizeCloudinaryUrl(previewCert.fileUrl, {
-                      width: 1400,
-                      crop: "limit",
-                    })}
+                  <PortfolioImage
+                    src={previewCert.fileUrl || "/images/certificate-placeholder.svg"}
+                    fallbackSrc="/images/certificate-placeholder.svg"
                     alt={previewCert.name}
                     fill
-                    unoptimized={Boolean(previewCert.fileUrl?.startsWith("/uploads/"))}
+                    optimize={{ width: 1400, crop: "limit" }}
                     sizes="(max-width: 768px) 95vw, 760px"
                     className="object-contain"
                   />

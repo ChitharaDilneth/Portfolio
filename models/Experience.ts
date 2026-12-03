@@ -11,6 +11,8 @@ export interface IExperience extends Document {
   location?: string;
   description: string;
   highlights: string[];
+  imageUrl?: string;
+  imagePublicId?: string;
   order: number;
   createdBy?: Types.ObjectId;
   createdAt: Date;
@@ -32,6 +34,8 @@ const ExperienceSchema = new Schema<IExperience>(
     location: { type: String, trim: true, maxlength: 120 },
     description: { type: String, required: [true, "Description is required"], trim: true, maxlength: 2000 },
     highlights: { type: [String], default: [] },
+    imageUrl: { type: String, trim: true, default: "" },
+    imagePublicId: { type: String, trim: true, default: "" },
     order: { type: Number, default: 0 },
     createdBy: { type: Schema.Types.ObjectId, ref: "Admin" },
   },

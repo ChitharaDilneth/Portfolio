@@ -25,17 +25,17 @@ export {
 
 export function isCloudinaryConfigured(): boolean {
   return Boolean(
-    process.env.CLOUDINARY_CLOUD_NAME &&
-      process.env.CLOUDINARY_API_KEY &&
-      process.env.CLOUDINARY_API_SECRET
+    process.env.CLOUDINARY_CLOUD_NAME?.trim() &&
+      process.env.CLOUDINARY_API_KEY?.trim() &&
+      process.env.CLOUDINARY_API_SECRET?.trim()
   );
 }
 
 export function configureCloudinary() {
   cloudinary.config({
-    cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
-    api_key: process.env.CLOUDINARY_API_KEY,
-    api_secret: process.env.CLOUDINARY_API_SECRET,
+    cloud_name: process.env.CLOUDINARY_CLOUD_NAME?.trim(),
+    api_key: process.env.CLOUDINARY_API_KEY?.trim(),
+    api_secret: process.env.CLOUDINARY_API_SECRET?.trim(),
     secure: true,
   });
 }
@@ -115,8 +115,8 @@ export function createSignedUploadParams(options: {
   );
 
   return {
-    cloudName: process.env.CLOUDINARY_CLOUD_NAME!,
-    apiKey: process.env.CLOUDINARY_API_KEY!,
+    cloudName: process.env.CLOUDINARY_CLOUD_NAME!.trim(),
+    apiKey: process.env.CLOUDINARY_API_KEY!.trim(),
     timestamp,
     signature,
     folder: options.folder,
@@ -450,4 +450,167 @@ export async function deleteStoredAssetFile(
       // File may already be missing on disk
     }
   }
+}
+
+export interface RemoteCloudinaryResource {
+  publicId: string;
+  url: string;
+  folder: CloudinaryFolder;
+  fileType: "image" | "pdf";
+  resourceType: "image" | "raw";
+  format: string;
+  bytes: number;
+  width?: number;
+  height?: number;
+  createdAt?: string;
+}
+
+/**
+ * Lists existing uploaded assets directly from the configured Cloudinary account
+ * (images and raw PDFs) so pre-existing Cloudinary media can be synced into the
+ * Admin Media Library and reused across portfolio sections.
+ */
+export async function listCloudinaryResources(
+  maxPerType = 200
+): Promise<RemoteCloudinaryResource[]> {
+  if (!isCloudinaryConfigured()) {
+    return [];
+  }
+
+  configureCloudinary();
+  const collected: RemoteCloudinaryResource[] = [];
+
+  for (const resourceType of ["image", "raw"] as const) {
+    let nextCursor: string | undefined;
+    let fetched = 0;
+
+    do {
+      const response = (await cloudinary.api.resources({
+        type: "upload",
+        resource_type: resourceType,
+        max_results: Math.min(100, maxPerType - fetched),
+        ...(nextCursor ? { next_cursor: nextCursor } : {}),
+      })) as {
+        resources?: Array<{
+          public_id: string;
+          secure_url: string;
+          asset_folder?: string;
+          folder?: string;
+          format?: string;
+          bytes?: number;
+          width?: number;
+          height?: number;
+          created_at?: string;
+        }>;
+        next_cursor?: string;
+      };
+
+      const batch = response.resources ?? [];
+      for (const r of batch) {
+        const format = (r.format || "").toLowerCase();
+        const isPdf = resourceType === "raw" || format === "pdf";
+        if (resourceType === "raw" && !isPdf && !r.secure_url.toLowerCase().endsWith(".pdf")) {
+          continue;
+        }
+        const rawFolder =
+          r.asset_folder ||
+          r.folder ||
+          (r.public_id.includes("/") ? r.public_id.split("/").slice(0, -1).join("/") : "");
+        collected.push({
+          publicId: r.public_id,
+          url: r.secure_url,
+          folder: resolveCloudinaryFolder(rawFolder),
+          fileType: isPdf ? "pdf" : "image",
+          resourceType,
+          format,
+          bytes: r.bytes ?? 0,
+          width: r.width,
+          height: r.height,
+          createdAt: r.created_at,
+        });
+      }
+
+      fetched += batch.length;
+      nextCursor = response.next_cursor;
+    } while (nextCursor && fetched < maxPerType);
+  }
+
+  return collected;
+}
+
+/**
+ * Uploads an already-validated local Buffer directly to Cloudinary under the
+ * target portfolio folder (used for safe local-to-Cloudinary migration).
+ */
+export async function uploadBufferToCloudinary(options: {
+  buffer: Buffer;
+  filename: string;
+  mimeType: string;
+  folder: CloudinaryFolder;
+  isPdf?: boolean;
+}): Promise<UploadResult> {
+  if (!isCloudinaryConfigured()) {
+    throw new Error(
+      "Cloudinary credentials are missing. Set CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, and CLOUDINARY_API_SECRET."
+    );
+  }
+
+  configureCloudinary();
+  const isPdf = Boolean(options.isPdf || options.mimeType === "application/pdf");
+  const fileHash = crypto.createHash("sha256").update(options.buffer).digest("hex");
+  const dims = isPdf ? {} : readImageDimensions(options.buffer, options.mimeType);
+  const extFormat =
+    options.mimeType
+      .split("/")[1]
+      ?.replace("x-icon", "ico")
+      .replace("vnd.microsoft.icon", "ico") || "";
+
+  const result = await new Promise<{
+    secure_url: string;
+    public_id: string;
+    bytes: number;
+    width?: number;
+    height?: number;
+    format?: string;
+    asset_id?: string;
+    etag?: string;
+  }>((resolve, reject) => {
+    const uploadStream = cloudinary.uploader.upload_stream(
+      {
+        folder: options.folder,
+        resource_type: isPdf ? "raw" : "image",
+        use_filename: false,
+        unique_filename: true,
+      },
+      (err, res) => {
+        if (err || !res) {
+          reject(err || new Error("Cloudinary upload failed"));
+          return;
+        }
+        resolve(res);
+      }
+    );
+    uploadStream.end(options.buffer);
+  });
+
+  return {
+    url: result.secure_url,
+    publicId: result.public_id,
+    folder: options.folder,
+    fileType: isPdf ? "pdf" : "image",
+    resourceType: isPdf ? "raw" : "image",
+    format: result.format || extFormat,
+    mimeType: options.mimeType,
+    fileHash,
+    bytes: result.bytes,
+    width: result.width ?? dims.width,
+    height: result.height ?? dims.height,
+    storage: "cloudinary",
+    metadata: {
+      originalFilename: options.filename,
+      assetId: result.asset_id,
+      etag: result.etag,
+      migratedFromLocal: true,
+    },
+  };
 }

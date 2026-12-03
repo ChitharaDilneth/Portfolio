@@ -21,6 +21,7 @@ const VALID_SIGN_FOLDERS = new Set([
   "icons",
   "branding",
   "section-background",
+  "experience",
   "general",
   "other",
   "portfolio/profile",

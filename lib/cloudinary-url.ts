@@ -31,6 +31,7 @@ export type UploadFolder =
   | "icons"
   | "branding"
   | "section-background"
+  | "experience"
   | "general"
   | "other"
   | CloudinaryFolder;

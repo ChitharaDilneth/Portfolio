@@ -1,3 +1,6 @@
+import fs from "fs/promises";
+import os from "os";
+import path from "path";
 import bcrypt from "bcryptjs";
 import { v2 as cloudinary } from "cloudinary";
 import { MongoMemoryServer } from "mongodb-memory-server";
@@ -39,9 +42,11 @@ import {
   resolveCloudinaryFolder,
 } from "@/lib/cloudinary-url";
 import { DEFAULT_PROFILE, DEFAULT_SITE_SETTINGS } from "@/lib/default-data";
+import { auditMediaReferences, migrateLocalMediaToCloudinary } from "@/lib/media-migration";
 import { Admin } from "@/models/Admin";
 import { Certificate } from "@/models/Certificate";
 import { Education } from "@/models/Education";
+import { Experience } from "@/models/Experience";
 import { MediaAsset } from "@/models/MediaAsset";
 import { Profile } from "@/models/Profile";
 import { Project } from "@/models/Project";
@@ -123,6 +128,7 @@ describe("Cloudinary CMS Integration, Signed Uploads, Folders, Replace & Optimiz
       Education.deleteMany({}),
       Project.deleteMany({}),
       Certificate.deleteMany({}),
+      Experience.deleteMany({}),
       SiteSettings.deleteMany({}),
     ]);
   });
@@ -407,5 +413,160 @@ describe("Cloudinary CMS Integration, Signed Uploads, Folders, Replace & Optimiz
       "/images/project-placeholder.svg"
     );
     expect(buildCloudinarySrcSet("/uploads/profile/avatar.png")).toBeUndefined();
+  });
+
+  it("supports AVIF signed uploads and syncs pre-existing Cloudinary account assets via GET /api/media?sync=1 without duplicates", async () => {
+    const avifSignRes = await postSign(
+      makeJsonReq("http://localhost/api/cloudinary/sign", "POST", {
+        folder: "experience",
+        mimeType: "image/avif",
+        fileSize: 95_000,
+      })
+    );
+    expect(avifSignRes.status).toBe(200);
+    const avifJson = await avifSignRes.json();
+    expect(avifJson.data.folder).toBe("portfolio/general");
+
+    const apiResourcesSpy = vi
+      .spyOn(cloudinary.api, "resources")
+      .mockImplementation(
+        (async (opts?: { resource_type?: string }) => {
+          if (opts?.resource_type === "image") {
+            return {
+              resources: [
+                {
+                  public_id: "SLIIT_campus",
+                  secure_url:
+                    "https://res.cloudinary.com/demo-portfolio-cloud/image/upload/v1700000100/SLIIT_campus.png",
+                  asset_folder: "portfolio/education",
+                  format: "png",
+                  bytes: 54000,
+                  width: 800,
+                  height: 600,
+                },
+              ],
+            };
+          }
+          return { resources: [] };
+        }) as unknown as typeof cloudinary.api.resources
+      );
+
+    const syncRes1 = await getMedia(
+      makeJsonReq("http://localhost/api/media?sync=1", "GET")
+    );
+    expect(syncRes1.status).toBe(200);
+    const syncItems1 = (await syncRes1.json()).data;
+    expect(syncItems1).toHaveLength(1);
+    expect(syncItems1[0].publicId).toBe("SLIIT_campus");
+    expect(syncItems1[0].folder).toBe("portfolio/education");
+    expect(syncItems1[0].storage).toBe("cloudinary");
+
+    // Re-running sync must not duplicate existing Cloudinary assets
+    const syncRes2 = await getMedia(
+      makeJsonReq("http://localhost/api/media?sync=1", "GET")
+    );
+    expect(syncRes2.status).toBe(200);
+    const syncItems2 = (await syncRes2.json()).data;
+    expect(syncItems2).toHaveLength(1);
+
+    apiResourcesSpy.mockRestore();
+  });
+
+  it("tracks and cascades replacement URLs on Experience cards and safely migrates local /uploads references without overwriting valid URLs", async () => {
+    const tmpUploadsDir = await fs.mkdtemp(path.join(os.tmpdir(), "portfolio-uploads-"));
+    try {
+      await fs.mkdir(path.join(tmpUploadsDir, "profile"), { recursive: true });
+      await fs.mkdir(path.join(tmpUploadsDir, "about"), { recursive: true });
+
+      const samplePng = Buffer.from(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+        "base64"
+      );
+      await fs.writeFile(path.join(tmpUploadsDir, "profile", "avatar.png"), samplePng);
+      await fs.writeFile(path.join(tmpUploadsDir, "about", "campus.png"), samplePng);
+
+      const validCloudUrl =
+        "https://res.cloudinary.com/demo-portfolio-cloud/image/upload/v1700000050/portfolio/projects/keep-me.webp";
+
+      await Profile.create({
+        ...DEFAULT_PROFILE,
+        profileImageUrl: "/uploads/profile/avatar.png",
+      });
+      await Education.create({
+        institution: "SLIIT",
+        degree: "B.Sc. AI",
+        status: "Ongoing",
+        coverImageUrl: "/uploads/about/campus.png",
+      });
+      await Project.create({
+        title: "Valid Cloud Project",
+        slug: "valid-cloud-project",
+        category: "Full-Stack",
+        summary: "Existing project with a valid Cloudinary image URL that must not change.",
+        description: "Detailed project description for migration preservation test.",
+        thumbnailUrl: validCloudUrl,
+        thumbnailPublicId: "portfolio/projects/keep-me",
+        technologies: ["Next.js"],
+        completionDate: "2026-05",
+      });
+      await Experience.create({
+        title: "AI Research Intern",
+        organization: "SLIIT AI Lab",
+        type: "Internship",
+        startDate: "2026-01",
+        endDate: "2026-06",
+        isCurrent: false,
+        description: "Conducted applied machine learning research and web integration.",
+        imageUrl: "/uploads/about/campus.png",
+      });
+
+      const auditBefore = await auditMediaReferences(tmpUploadsDir);
+      expect(auditBefore.brokenReferences.length).toBeGreaterThanOrEqual(3);
+
+      let uploadCounter = 0;
+      const streamSpy = vi
+        .spyOn(cloudinary.uploader, "upload_stream")
+        .mockImplementation(((_opts: unknown, cb?: (err: unknown, res: unknown) => void) => {
+          uploadCounter += 1;
+          const idx = uploadCounter;
+          return {
+            end: () => {
+              cb?.(undefined, {
+                secure_url: `https://res.cloudinary.com/demo-portfolio-cloud/image/upload/v170000020${idx}/migrated-${idx}.png`,
+                public_id: `portfolio/migrated-${idx}`,
+                bytes: samplePng.length,
+                width: 1,
+                height: 1,
+                format: "png",
+              });
+            },
+          };
+        }) as unknown as typeof cloudinary.uploader.upload_stream);
+
+      const migration = await migrateLocalMediaToCloudinary({
+        uploadedById: superAdminId,
+        uploadsRootDir: tmpUploadsDir,
+      });
+
+      expect(migration.migratedCount).toBe(2);
+      expect(migration.skippedMissingFiles).toHaveLength(0);
+
+      const migratedProfile = await Profile.findOne().lean();
+      expect(migratedProfile?.profileImageUrl).toContain("https://res.cloudinary.com/");
+
+      const migratedEdu = await Education.findOne().lean();
+      expect(migratedEdu?.coverImageUrl).toContain("https://res.cloudinary.com/");
+
+      const migratedExp = await Experience.findOne().lean();
+      expect(migratedExp?.imageUrl).toContain("https://res.cloudinary.com/");
+
+      // Valid Cloudinary project thumbnail must stay intact
+      const preservedProject = await Project.findOne().lean();
+      expect(preservedProject?.thumbnailUrl).toBe(validCloudUrl);
+
+      streamSpy.mockRestore();
+    } finally {
+      await fs.rm(tmpUploadsDir, { recursive: true, force: true });
+    }
   });
 });

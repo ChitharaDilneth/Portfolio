@@ -1,6 +1,7 @@
 import { dbConnect, isDatabaseConfigured } from "@/lib/mongodb";
 import { Certificate } from "@/models/Certificate";
 import { Education } from "@/models/Education";
+import { Experience } from "@/models/Experience";
 import { Profile } from "@/models/Profile";
 import { Project } from "@/models/Project";
 import { SiteSettings } from "@/models/SiteSettings";
@@ -19,12 +20,13 @@ export async function buildAllMediaUsageMap(
   if (!isDatabaseConfigured()) return usageMap;
 
   await dbConnect();
-  const [profile, education, projects, certificates, skills, settings] =
+  const [profile, education, projects, certificates, experiences, skills, settings] =
     await Promise.all([
       Profile.findOne().sort({ updatedAt: -1 }).lean(),
       Education.find().select("institution degree coverImageUrl").lean(),
       Project.find().select("title thumbnailUrl").lean(),
       Certificate.find().select("name fileUrl").lean(),
+      Experience.find().select("title organization imageUrl").lean(),
       Skill.find().select("name iconUrl").lean(),
       SiteSettings.findOne().sort({ updatedAt: -1 }).lean(),
     ]);
@@ -53,6 +55,9 @@ export async function buildAllMediaUsageMap(
   }
   for (const c of certificates) {
     addRef(c.fileUrl, `Certificate: ${c.name}`);
+  }
+  for (const ex of experiences) {
+    addRef(ex.imageUrl, `Experience: ${ex.title} @ ${ex.organization}`);
   }
   for (const s of skills) {
     addRef(s.iconUrl, `Skill Icon: ${s.name}`);
@@ -165,7 +170,16 @@ export async function replaceMediaReferencesInPortfolio(options: {
     updatedRefs.push(`Certificate: ${cert.name}`);
   }
 
-  // 5. Skills
+  // 5. Experience
+  const expDocs = await Experience.find({ imageUrl: { $in: targetArr } });
+  for (const exp of expDocs) {
+    exp.imageUrl = options.newUrl;
+    exp.imagePublicId = options.newPublicId;
+    await exp.save();
+    updatedRefs.push(`Experience: ${exp.title} @ ${exp.organization}`);
+  }
+
+  // 6. Skills
   const skillDocs = await Skill.find({ iconUrl: { $in: targetArr } });
   for (const skill of skillDocs) {
     skill.iconUrl = options.newUrl;

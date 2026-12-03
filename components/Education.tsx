@@ -10,12 +10,9 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { EditorialCardFrame, SectionReveal } from "@/components/MotionPrimitives";
+import { PortfolioImage } from "@/components/PortfolioImage";
 import { SectionPurpleBackdrop } from "@/components/SectionDividerBadge";
 import { resolveAboutCardIcon, type AboutCardIconKey } from "@/lib/about-icons";
-import {
-  buildCloudinarySrcSet,
-  optimizeCloudinaryUrl,
-} from "@/lib/cloudinary-url";
 import { resolveSectionSurface } from "@/lib/section-styles";
 import type {
   AppearanceSettings,
@@ -212,28 +209,24 @@ export function Education({
                         {item.coverImageUrl ? (
                           <>
                             <div className="relative h-48 w-full overflow-hidden border-b border-white/[0.08] bg-[#0c0c10]">
-                              {/* eslint-disable-next-line @next/next/no-img-element */}
-                              <img
-                                src={optimizeCloudinaryUrl(item.coverImageUrl, {
-                                  width: 480,
-                                  crop: "limit",
-                                })}
+                              <PortfolioImage
+                                src={item.coverImageUrl}
+                                fallbackSrc="/images/certificate-placeholder.svg"
                                 alt=""
                                 aria-hidden="true"
-                                loading="lazy"
-                                className="pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover opacity-25 blur-xl"
+                                fill
+                                optimize={{ width: 480, crop: "limit" }}
+                                sizes="(max-width: 768px) 100vw, 440px"
+                                className="pointer-events-none scale-110 object-cover opacity-25 blur-xl"
                               />
-                              {/* eslint-disable-next-line @next/next/no-img-element */}
-                              <img
-                                src={optimizeCloudinaryUrl(item.coverImageUrl, {
-                                  width: 800,
-                                  crop: "limit",
-                                })}
-                                srcSet={buildCloudinarySrcSet(item.coverImageUrl, [400, 640, 960])}
-                                sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 440px"
+                              <PortfolioImage
+                                src={item.coverImageUrl}
+                                fallbackSrc="/images/certificate-placeholder.svg"
                                 alt={primaryTitle}
-                                loading="lazy"
-                                className="relative z-[1] h-full w-full object-contain p-3 transition-transform duration-500 hover:scale-[1.03]"
+                                fill
+                                optimize={{ width: 800, crop: "limit" }}
+                                sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 440px"
+                                className="relative z-[1] object-contain p-3 transition-transform duration-500 hover:scale-[1.03]"
                               />
                             </div>
 
@@ -306,28 +299,24 @@ export function Education({
                       {hasCertPhoto ? (
                         <>
                           <div className="relative h-48 w-full overflow-hidden border-b border-white/[0.08] bg-[#0c0c10]">
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img
-                              src={optimizeCloudinaryUrl(cert.fileUrl, {
-                                width: 480,
-                                crop: "limit",
-                              })}
+                            <PortfolioImage
+                              src={cert.fileUrl}
+                              fallbackSrc="/images/certificate-placeholder.svg"
                               alt=""
                               aria-hidden="true"
-                              loading="lazy"
-                              className="pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover opacity-25 blur-xl"
+                              fill
+                              optimize={{ width: 480, crop: "limit" }}
+                              sizes="(max-width: 768px) 100vw, 440px"
+                              className="pointer-events-none scale-110 object-cover opacity-25 blur-xl"
                             />
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img
-                              src={optimizeCloudinaryUrl(cert.fileUrl, {
-                                width: 800,
-                                crop: "limit",
-                              })}
-                              srcSet={buildCloudinarySrcSet(cert.fileUrl, [400, 640, 960])}
-                              sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 440px"
+                            <PortfolioImage
+                              src={cert.fileUrl}
+                              fallbackSrc="/images/certificate-placeholder.svg"
                               alt={cert.name}
-                              loading="lazy"
-                              className="relative z-[1] h-full w-full object-contain p-3 transition-transform duration-500 hover:scale-[1.03]"
+                              fill
+                              optimize={{ width: 800, crop: "limit" }}
+                              sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 440px"
+                              className="relative z-[1] object-contain p-3 transition-transform duration-500 hover:scale-[1.03]"
                             />
                           </div>
 

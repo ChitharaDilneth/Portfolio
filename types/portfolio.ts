@@ -450,6 +450,8 @@ export interface ExperienceDTO {
   location?: string;
   description: string;
   highlights: string[];
+  imageUrl?: string;
+  imagePublicId?: string;
   order: number;
   createdAt?: string;
   updatedAt?: string;
