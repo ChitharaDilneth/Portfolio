@@ -14,6 +14,8 @@ import { SiteSettings } from "@/models/SiteSettings";
 import { Skill } from "@/models/Skill";
 import type { CloudinaryFolder, MediaCategory } from "@/types/portfolio";
 
+export const dynamic = "force-dynamic";
+
 async function requireMediaAccess() {
   const session = await getAdminSession();
   if (!session) {

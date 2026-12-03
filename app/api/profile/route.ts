@@ -11,6 +11,8 @@ import { mergeProfile } from "@/lib/portfolio-data";
 import { profileSchema } from "@/lib/validations";
 import { Profile } from "@/models/Profile";
 
+export const dynamic = "force-dynamic";
+
 export async function GET() {
   try {
     if (!isDatabaseConfigured()) {

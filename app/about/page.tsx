@@ -18,6 +18,7 @@ export default async function AboutPage() {
       profile={data.profile}
       socialLinks={data.socialLinks}
       settings={data.settings}
+      syncToken={data.syncToken}
     >
       <div className="pt-16">
         <About

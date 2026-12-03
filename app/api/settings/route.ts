@@ -16,6 +16,8 @@ import { SiteSettings } from "@/models/SiteSettings";
 import { SiteVersion } from "@/models/SiteVersion";
 import type { SiteConfigPayload } from "@/types/portfolio";
 
+export const dynamic = "force-dynamic";
+
 const updateSettingsRequestSchema = z.object({
   action: z.enum(["save_draft", "publish", "discard_draft", "reset_defaults"]),
   data: siteConfigSchema.optional(),

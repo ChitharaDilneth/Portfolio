@@ -1,11 +1,18 @@
 import type { NextRequest } from "next/server";
-import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
+import {
+  handleApiError,
+  jsonError,
+  jsonOk,
+  revalidatePortfolioPaths,
+} from "@/lib/api-helpers";
 import { getAdminSession, hasAdminPermission } from "@/lib/auth";
 import { buildCloudinaryTransformedUrl, deleteStoredAssetFile } from "@/lib/cloudinary";
 import { findMediaUrlUsage } from "@/lib/media-usage";
 import { dbConnect, isValidObjectId } from "@/lib/mongodb";
 import { mediaAssetUpdateSchema } from "@/lib/validations";
 import { MediaAsset } from "@/models/MediaAsset";
+
+export const dynamic = "force-dynamic";
 
 interface RouteContext {
   params: Promise<{ id: string }>;
@@ -69,6 +76,7 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
     ).lean();
 
     const usageMap = await findMediaUrlUsage(updated?.url || existing.url);
+    revalidatePortfolioPaths();
 
     return jsonOk({
       ...updated,
@@ -120,6 +128,8 @@ export async function DELETE(request: NextRequest, context: RouteContext) {
         existing.fileType
       );
     }
+
+    revalidatePortfolioPaths();
 
     return jsonOk({ deletedId: id, usedIn });
   } catch (error) {

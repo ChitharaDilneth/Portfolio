@@ -49,6 +49,7 @@ export default async function ProjectDetailPage({ params }: ProjectDetailProps) 
       profile={data.profile}
       socialLinks={data.socialLinks}
       settings={data.settings}
+      syncToken={data.syncToken}
     >
       <article className="pt-28 pb-16 sm:pt-32 sm:pb-20">
         <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">

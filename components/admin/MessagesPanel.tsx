@@ -1,6 +1,15 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, Mail, MailOpen, Search, Trash2 } from "lucide-react";
+import {
+  AlertCircle,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Mail,
+  MailOpen,
+  Search,
+  Trash2,
+} from "lucide-react";
 import { useMemo, useState } from "react";
 import { AdminModal, ConfirmDialog } from "@/components/admin/AdminModal";
 import type { MessageDTO } from "@/types/portfolio";
@@ -17,10 +26,20 @@ export function MessagesPanel({
   initialMessages,
   onStatsRefresh,
 }: MessagesPanelProps) {
+  const [prevInitial, setPrevInitial] = useState<MessageDTO[]>(initialMessages);
   const [messages, setMessages] = useState<MessageDTO[]>(initialMessages);
+  if (prevInitial !== initialMessages) {
+    setPrevInitial(initialMessages);
+    setMessages(initialMessages);
+  }
   const [selected, setSelected] = useState<MessageDTO | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<MessageDTO | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [togglingId, setTogglingId] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<{
+    type: "success" | "error";
+    text: string;
+  } | null>(null);
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<ReadFilter>("all");
   const [page, setPage] = useState(1);
@@ -52,13 +71,22 @@ export function MessagesPanel({
   );
 
   async function toggleRead(msg: MessageDTO) {
-    const res = await fetch(`/api/messages/${msg._id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ isRead: !msg.isRead }),
-    });
-    const json = await res.json();
-    if (res.ok && json.success) {
+    setTogglingId(msg._id);
+    setFeedback(null);
+    try {
+      const res = await fetch(`/api/messages/${msg._id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ isRead: !msg.isRead }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        setFeedback({
+          type: "error",
+          text: json.error || "Failed to update message status.",
+        });
+        return;
+      }
       setMessages((prev) =>
         prev.map((m) => (m._id === msg._id ? { ...m, isRead: !msg.isRead } : m))
       );
@@ -66,22 +94,49 @@ export function MessagesPanel({
         setSelected({ ...msg, isRead: !msg.isRead });
       }
       await onStatsRefresh();
+      setFeedback({
+        type: "success",
+        text: msg.isRead ? "Marked message as unread." : "Marked message as read.",
+      });
+    } catch {
+      setFeedback({
+        type: "error",
+        text: "Network error while updating message status.",
+      });
+    } finally {
+      setTogglingId(null);
     }
   }
 
   async function confirmDelete() {
     if (!deleteTarget) return;
     setDeleting(true);
+    setFeedback(null);
     try {
       const res = await fetch(`/api/messages/${deleteTarget._id}`, {
         method: "DELETE",
       });
-      if (res.ok) {
-        setMessages((prev) => prev.filter((m) => m._id !== deleteTarget._id));
-        if (selected?._id === deleteTarget._id) setSelected(null);
-        setDeleteTarget(null);
-        await onStatsRefresh();
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        setFeedback({
+          type: "error",
+          text: json.error || "Failed to delete message.",
+        });
+        return;
       }
+      setMessages((prev) => prev.filter((m) => m._id !== deleteTarget._id));
+      if (selected?._id === deleteTarget._id) setSelected(null);
+      setDeleteTarget(null);
+      await onStatsRefresh();
+      setFeedback({
+        type: "success",
+        text: "Message deleted.",
+      });
+    } catch {
+      setFeedback({
+        type: "error",
+        text: "Network error while deleting message.",
+      });
     } finally {
       setDeleting(false);
     }
@@ -89,6 +144,23 @@ export function MessagesPanel({
 
   return (
     <div className="space-y-4">
+      {feedback && (
+        <div
+          className={`flex items-center gap-2 rounded-2xl border px-4 py-3 text-sm font-medium ${
+            feedback.type === "success"
+              ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+              : "border-red-200 bg-red-50 text-red-700"
+          }`}
+        >
+          {feedback.type === "success" ? (
+            <CheckCircle2 className="h-4 w-4 shrink-0" />
+          ) : (
+            <AlertCircle className="h-4 w-4 shrink-0" />
+          )}
+          <span>{feedback.text}</span>
+        </div>
+      )}
+
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-zinc-200 bg-white p-3.5">
         <div className="relative min-w-[220px] flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
@@ -191,8 +263,9 @@ export function MessagesPanel({
                         <button
                           type="button"
                           onClick={() => toggleRead(msg)}
+                          disabled={togglingId === msg._id}
                           title={msg.isRead ? "Mark unread" : "Mark read"}
-                          className="rounded-lg border border-zinc-200 p-2 text-zinc-600 hover:border-[#8B5CF6] hover:text-[#8B5CF6]"
+                          className="rounded-lg border border-zinc-200 p-2 text-zinc-600 hover:border-[#8B5CF6] hover:text-[#8B5CF6] disabled:opacity-50"
                         >
                           {msg.isRead ? (
                             <Mail className="h-4 w-4" />

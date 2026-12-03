@@ -3,6 +3,8 @@ import { getAdminSession, hasAdminPermission } from "@/lib/auth";
 import { dbConnect, isDatabaseConfigured } from "@/lib/mongodb";
 import { SiteVersion } from "@/models/SiteVersion";
 
+export const dynamic = "force-dynamic";
+
 export async function GET() {
   const session = await getAdminSession();
   if (!session) {

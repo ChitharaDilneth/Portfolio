@@ -2,6 +2,8 @@ import { createCollectionHandlers } from "@/lib/crud-route";
 import { projectSchema, slugify } from "@/lib/validations";
 import { Project } from "@/models/Project";
 
+export const dynamic = "force-dynamic";
+
 const handlers = createCollectionHandlers({
   model: Project,
   schema: projectSchema,

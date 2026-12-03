@@ -2,7 +2,11 @@ import bcrypt from "bcryptjs";
 import type { NextAuthOptions, Session } from "next-auth";
 import { getServerSession } from "next-auth";
 import CredentialsProvider from "next-auth/providers/credentials";
-import { assertProductionSecret, getAuthSecret } from "@/lib/auth-secret";
+import {
+  assertProductionSecret,
+  getAuthSecret,
+  resolveConfiguredAuthSecret,
+} from "@/lib/auth-secret";
 import { dbConnect, isDatabaseConfigured } from "@/lib/mongodb";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { loginSchema } from "@/lib/validations";
@@ -47,7 +51,9 @@ export const authOptions: NextAuthOptions = {
         }
 
         if (!isDatabaseConfigured()) {
-          throw new Error("Database connection is not configured.");
+          throw new Error(
+            "Database connection is not configured. Missing or invalid MONGODB_URI environment variable."
+          );
         }
 
         await dbConnect();
@@ -145,10 +151,7 @@ export function hasAdminPermission(
 }
 
 export async function getAdminSession(): Promise<Session | null> {
-  if (
-    process.env.NODE_ENV === "production" &&
-    (!process.env.NEXTAUTH_SECRET || process.env.NEXTAUTH_SECRET.length < 16)
-  ) {
+  if (process.env.NODE_ENV === "production" && !resolveConfiguredAuthSecret()) {
     return null;
   }
   const session = await getServerSession(authOptions);

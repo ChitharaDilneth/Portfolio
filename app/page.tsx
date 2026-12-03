@@ -233,6 +233,7 @@ export default async function HomePage({ searchParams }: HomePageProps) {
       socialLinks={data.socialLinks}
       settings={settings}
       isPreviewMode={data.isPreviewMode}
+      syncToken={data.syncToken}
     >
       {renderedEntries.map((entry, idx) => (
         <div key={`wrap-${entry.key}`}>

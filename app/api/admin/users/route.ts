@@ -8,6 +8,8 @@ import {
 import { adminUserCreateSchema } from "@/lib/validations";
 import { Admin } from "@/models/Admin";
 
+export const dynamic = "force-dynamic";
+
 export async function GET() {
   const { response } = await requireAdminApi("security");
   if (response) return response;

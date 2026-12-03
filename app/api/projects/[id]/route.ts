@@ -5,6 +5,8 @@ import { dbConnect, isDatabaseConfigured, isValidObjectId } from "@/lib/mongodb"
 import { projectSchema, slugify } from "@/lib/validations";
 import { Project } from "@/models/Project";
 
+export const dynamic = "force-dynamic";
+
 const handlers = createItemHandlers({
   model: Project,
   schema: projectSchema,

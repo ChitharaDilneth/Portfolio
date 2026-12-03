@@ -2,6 +2,8 @@ import { createCollectionHandlers } from "@/lib/crud-route";
 import { skillSchema } from "@/lib/validations";
 import { Skill } from "@/models/Skill";
 
+export const dynamic = "force-dynamic";
+
 const handlers = createCollectionHandlers({
   model: Skill,
   schema: skillSchema,

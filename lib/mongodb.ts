@@ -18,8 +18,20 @@ global.mongooseCache = cached;
 
 const DEFAULT_DB_NAME = "portfolio";
 
+export function normalizeMongoUri(raw?: string): string | undefined {
+  if (!raw) return undefined;
+  let trimmed = raw.trim();
+  if (
+    (trimmed.startsWith('"') && trimmed.endsWith('"')) ||
+    (trimmed.startsWith("'") && trimmed.endsWith("'"))
+  ) {
+    trimmed = trimmed.slice(1, -1).trim();
+  }
+  return trimmed || undefined;
+}
+
 export function isDatabaseConfigured(): boolean {
-  const uri = process.env.MONGODB_URI;
+  const uri = normalizeMongoUri(process.env.MONGODB_URI);
   if (!uri) return false;
   if (
     uri.includes("<username>") ||
@@ -55,12 +67,20 @@ export async function dbConnect(): Promise<Mongoose> {
 
   if (mongoose.connection.readyState !== 1) {
     cached.conn = null;
+    if (mongoose.connection.readyState !== 2) {
+      cached.promise = null;
+    }
   }
 
-  const uri = process.env.MONGODB_URI;
-  if (!uri || !isDatabaseConfigured()) {
+  const uri = normalizeMongoUri(process.env.MONGODB_URI);
+  if (!uri) {
     throw new Error(
-      "MONGODB_URI is not configured in .env.local. Please set a valid MongoDB Atlas connection string."
+      "MONGODB_URI environment variable is missing. Set MONGODB_URI in .env.local (local) or Vercel Project Settings -> Environment Variables (production)."
+    );
+  }
+  if (!isDatabaseConfigured()) {
+    throw new Error(
+      "MONGODB_URI is invalid. Ensure MONGODB_URI starts with mongodb:// or mongodb+srv:// and contains no placeholder values."
     );
   }
 

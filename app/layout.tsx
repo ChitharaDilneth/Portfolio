@@ -10,6 +10,7 @@ import {
 } from "next/font/google";
 import { Providers } from "@/components/Providers";
 import { getSiteSettingsForMetadata } from "@/lib/portfolio-data";
+import { getSiteUrl } from "@/lib/site-url";
 import "./globals.css";
 
 const plusJakarta = Plus_Jakarta_Sans({
@@ -55,7 +56,7 @@ const firaCode = Fira_Code({
   display: "swap",
 });
 
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
+const siteUrl = getSiteUrl();
 
 export async function generateMetadata(): Promise<Metadata> {
   const settings = await getSiteSettingsForMetadata();

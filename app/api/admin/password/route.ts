@@ -6,12 +6,26 @@ import {
   jsonOk,
   requireAdminApi,
 } from "@/lib/api-helpers";
+import { checkRateLimit } from "@/lib/rate-limit";
 import { changePasswordSchema } from "@/lib/validations";
 import { Admin } from "@/models/Admin";
 
 export async function PUT(request: NextRequest) {
   const { session, response } = await requireAdminApi();
   if (response || !session) return response!;
+
+  const limit = checkRateLimit(
+    "admin-password",
+    session.user.id,
+    10,
+    15 * 60 * 1000
+  );
+  if (!limit.allowed) {
+    return jsonError(
+      `Too many password update attempts. Try again in ${limit.retryAfterSeconds}s.`,
+      429
+    );
+  }
 
   try {
     const body = await request.json();

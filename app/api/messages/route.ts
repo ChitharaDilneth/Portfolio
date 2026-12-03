@@ -10,6 +10,8 @@ import { checkRateLimit, getClientIp, hashIp } from "@/lib/rate-limit";
 import { contactMessageSchema } from "@/lib/validations";
 import { Message } from "@/models/Message";
 
+export const dynamic = "force-dynamic";
+
 export async function GET() {
   const { response } = await requireAdminApi("messages");
   if (response) return response;

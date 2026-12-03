@@ -559,4 +559,5 @@ export interface PortfolioDataDTO {
   settings: SiteSettingsDTO;
   isDemoData: boolean;
   isPreviewMode?: boolean;
+  syncToken?: string;
 }

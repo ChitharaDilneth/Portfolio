@@ -173,6 +173,58 @@ export function mergeSettings(raw: unknown, useDraft: boolean): SiteSettingsDTO 
   };
 }
 
+export async function getPortfolioSyncToken(): Promise<string> {
+  if (!isDatabaseConfigured()) return "unconfigured";
+  await dbConnect();
+
+  const [
+    prof,
+    eduCount,
+    eduLatest,
+    skillCount,
+    skillLatest,
+    projCount,
+    projLatest,
+    certCount,
+    certLatest,
+    expCount,
+    expLatest,
+    socCount,
+    socLatest,
+    setLatest,
+  ] = await Promise.all([
+    Profile.findOne().sort({ updatedAt: -1 }).select("updatedAt").lean(),
+    Education.countDocuments(),
+    Education.findOne().sort({ updatedAt: -1 }).select("updatedAt").lean(),
+    Skill.countDocuments({ isVisible: { $ne: false } }),
+    Skill.findOne().sort({ updatedAt: -1 }).select("updatedAt").lean(),
+    Project.countDocuments(),
+    Project.findOne().sort({ updatedAt: -1 }).select("updatedAt").lean(),
+    Certificate.countDocuments(),
+    Certificate.findOne().sort({ updatedAt: -1 }).select("updatedAt").lean(),
+    Experience.countDocuments(),
+    Experience.findOne().sort({ updatedAt: -1 }).select("updatedAt").lean(),
+    SocialLink.countDocuments(),
+    SocialLink.findOne().sort({ updatedAt: -1 }).select("updatedAt").lean(),
+    SiteSettings.findOne().sort({ updatedAt: -1 }).select("updatedAt publishedAt").lean(),
+  ]);
+
+  const toMs = (d?: Date | string | null) => (d ? new Date(d).getTime() : 0);
+  const maxUpdated = Math.max(
+    toMs(prof?.updatedAt),
+    toMs(eduLatest?.updatedAt),
+    toMs(skillLatest?.updatedAt),
+    toMs(projLatest?.updatedAt),
+    toMs(certLatest?.updatedAt),
+    toMs(expLatest?.updatedAt),
+    toMs(socLatest?.updatedAt),
+    toMs(setLatest?.updatedAt),
+    toMs(setLatest?.publishedAt)
+  );
+
+  return `${eduCount}-${skillCount}-${projCount}-${certCount}-${expCount}-${socCount}:${maxUpdated}`;
+}
+
 export async function getPortfolioData(options?: {
   includeDraftPreview?: boolean;
   previewVersionId?: string;
@@ -252,6 +304,20 @@ export async function getPortfolioData(options?: {
       };
     }
 
+    const toMs = (d?: Date | string | null) => (d ? new Date(d).getTime() : 0);
+    const maxUpdated = Math.max(
+      toMs(profileDoc?.updatedAt),
+      ...educationDocs.map((d) => toMs(d.updatedAt)),
+      ...visibleSkillDocs.map((d) => toMs(d.updatedAt)),
+      ...projectDocs.map((d) => toMs(d.updatedAt)),
+      ...certificateDocs.map((d) => toMs(d.updatedAt)),
+      ...experienceDocs.map((d) => toMs(d.updatedAt)),
+      ...socialDocs.map((d) => toMs(d.updatedAt)),
+      toMs(settingsDoc?.updatedAt),
+      toMs(settingsDoc?.publishedAt)
+    );
+    const syncToken = `${educationDocs.length}-${visibleSkillDocs.length}-${projectDocs.length}-${certificateDocs.length}-${experienceDocs.length}-${socialDocs.length}:${maxUpdated}`;
+
     return {
       profile: profileDoc ? mergeProfile(profileDoc) : DEFAULT_PROFILE,
       education: serialize<EducationDTO[]>(educationDocs),
@@ -263,12 +329,21 @@ export async function getPortfolioData(options?: {
       settings,
       isDemoData: !profileDoc,
       isPreviewMode,
+      syncToken,
     };
   } catch (error) {
     console.warn(
       "[Portfolio Data Fallback]",
       error instanceof Error ? error.message : "Unable to reach database."
     );
+    if (
+      process.env.NODE_ENV === "production" &&
+      process.env.NEXT_PHASE !== "phase-production-build"
+    ) {
+      throw new Error(
+        "Unable to load portfolio data from MongoDB Atlas. Please try again shortly."
+      );
+    }
     return {
       ...DEFAULT_PORTFOLIO_DATA,
       isPreviewMode,
@@ -323,6 +398,14 @@ export async function getProjectBySlugOrId(
       "[Project Lookup Fallback]",
       error instanceof Error ? error.message : "Unable to reach database."
     );
+    if (
+      process.env.NODE_ENV === "production" &&
+      process.env.NEXT_PHASE !== "phase-production-build"
+    ) {
+      throw new Error(
+        "Unable to load project details from MongoDB Atlas. Please try again shortly."
+      );
+    }
     return (
       DEFAULT_PROJECTS.find(
         (p) => p.slug === slugOrId || p._id === slugOrId

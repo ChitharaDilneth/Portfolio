@@ -43,7 +43,12 @@ export function SecurityManager({
   } | null>(null);
 
   // Admin team state
+  const [prevInitialAdmins, setPrevInitialAdmins] = useState<AdminUserDTO[]>(initialAdmins);
   const [admins, setAdmins] = useState<AdminUserDTO[]>(initialAdmins);
+  if (prevInitialAdmins !== initialAdmins) {
+    setPrevInitialAdmins(initialAdmins);
+    setAdmins(initialAdmins);
+  }
   const [addOpen, setAddOpen] = useState(false);
   const [newName, setNewName] = useState("");
   const [newEmail, setNewEmail] = useState("");
@@ -148,6 +153,11 @@ export function SecurityManager({
       setAdmins((prev) => prev.filter((a) => a._id !== deleteTarget._id));
       setDeleteTarget(null);
       setTeamFeedback({ type: "success", text: "Admin user removed." });
+    } catch {
+      setTeamFeedback({
+        type: "error",
+        text: "Network error while removing admin.",
+      });
     } finally {
       setTeamSaving(false);
     }

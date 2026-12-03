@@ -3,6 +3,7 @@ import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
 import { Footer } from "@/components/Footer";
 import { GalaxyBackground } from "@/components/GalaxyBackground";
+import { LivePortfolioSync } from "@/components/LivePortfolioSync";
 import { Navbar } from "@/components/Navbar";
 import { DEFAULT_SITE_SETTINGS } from "@/lib/default-data";
 import { buildCustomThemeCss } from "@/lib/theme-css";
@@ -13,6 +14,7 @@ interface PortfolioShellProps {
   socialLinks: SocialLinkDTO[];
   settings?: SiteSettingsDTO;
   isPreviewMode?: boolean;
+  syncToken?: string;
   children: ReactNode;
 }
 
@@ -45,6 +47,7 @@ export function PortfolioShell({
   socialLinks,
   settings = DEFAULT_SITE_SETTINGS,
   isPreviewMode = false,
+  syncToken,
   children,
 }: PortfolioShellProps) {
   const { appearance, navigation, seo, footer, visibility } = settings;
@@ -78,6 +81,7 @@ export function PortfolioShell({
         className="cms-shell-root relative flex min-h-screen flex-col items-center justify-center bg-[#080808] px-6 text-center text-white"
       >
         <GalaxyBackground />
+      {!isPreviewMode && <LivePortfolioSync initialSyncToken={syncToken} />}
         <div className="glass-card relative z-10 max-w-md rounded-3xl p-8">
           <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--cms-accent)]/20 text-[var(--cms-accent-light)]">
             <Wrench className="h-7 w-7" />
@@ -117,6 +121,7 @@ export function PortfolioShell({
       />
 
       <GalaxyBackground />
+      {!isPreviewMode && <LivePortfolioSync initialSyncToken={syncToken} />}
 
       {isPreviewMode && (
         <div className="sticky top-0 z-[60] flex items-center justify-between gap-4 border-b border-white/15 bg-[var(--cms-accent)] px-4 py-2 text-xs font-semibold text-white">

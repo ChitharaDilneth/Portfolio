@@ -1,4 +1,4 @@
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
 import { ZodError } from "zod";
 import { getAdminSession, hasAdminPermission } from "@/lib/auth";
@@ -6,7 +6,15 @@ import { dbConnect, isDatabaseConfigured } from "@/lib/mongodb";
 import type { AdminPermission } from "@/types/portfolio";
 
 export function jsonOk<T>(data: T, status = 200) {
-  return NextResponse.json({ success: true, data }, { status });
+  return NextResponse.json(
+    { success: true, data },
+    {
+      status,
+      headers: {
+        "Cache-Control": "no-store, max-age=0",
+      },
+    }
+  );
 }
 
 export function jsonError(message: string, status = 400, details?: unknown) {
@@ -70,6 +78,11 @@ export function handleApiError(error: unknown, fallbackMessage = "Internal serve
 }
 
 export function revalidatePortfolioPaths() {
+  try {
+    revalidateTag("portfolio", "max");
+  } catch {
+    // Ignore outside request/Next cache context (e.g. unit tests)
+  }
   revalidatePath("/", "layout");
   revalidatePath("/projects/[slug]", "page");
   const paths = [

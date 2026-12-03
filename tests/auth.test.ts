@@ -3,6 +3,7 @@ import { MongoMemoryServer } from "mongodb-memory-server";
 import mongoose from "mongoose";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { authOptions } from "@/lib/auth";
+import { isDatabaseConfigured } from "@/lib/mongodb";
 import { Admin } from "@/models/Admin";
 import { ADMIN_PERMISSIONS, type AdminPermission, type AdminRole } from "@/types/portfolio";
 
@@ -125,5 +126,32 @@ describe("NextAuth Credentials Authentication & Admin Model Security", () => {
         password: passwordPlain,
       })
     ).rejects.toThrow(/Too many login attempts/i);
+  });
+
+  it("validates MONGODB_URI cleanly and throws clear error when MONGODB_URI is missing", async () => {
+    const prevUri = process.env.MONGODB_URI;
+    try {
+      delete process.env.MONGODB_URI;
+      expect(isDatabaseConfigured()).toBe(false);
+
+      process.env.MONGODB_URI = '  "mongodb+srv://user:pass@cluster.mongodb.net/portfolio"  ';
+      expect(isDatabaseConfigured()).toBe(true);
+
+      delete process.env.MONGODB_URI;
+      const credentialsProvider = authOptions.providers[0] as unknown as {
+        options: {
+          authorize: (creds: Record<string, string>) => Promise<unknown>;
+        };
+      };
+      await expect(
+        credentialsProvider.options.authorize({
+          email: "missing-db@portfolio.dev",
+          password: "SomePassword123!",
+        })
+      ).rejects.toThrow(/Missing or invalid MONGODB_URI environment variable/i);
+    } finally {
+      if (prevUri !== undefined) process.env.MONGODB_URI = prevUri;
+      else delete process.env.MONGODB_URI;
+    }
   });
 });
