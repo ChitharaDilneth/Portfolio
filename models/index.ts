@@ -8,3 +8,5 @@ export { Experience, type IExperience } from "./Experience";
 export { Message, type IMessage } from "./Message";
 export { SocialLink, type ISocialLink } from "./SocialLink";
 export { SiteSettings, type ISiteSettings } from "./SiteSettings";
+export { MediaAsset, type IMediaAsset } from "./MediaAsset";
+export { SiteVersion, type ISiteVersion } from "./SiteVersion";

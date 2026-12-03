@@ -14,7 +14,9 @@ import Image from "next/image";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { EditorialCardFrame, SectionReveal } from "@/components/MotionPrimitives";
+import { SectionPurpleBackdrop } from "@/components/SectionDividerBadge";
 import { GithubIcon } from "@/components/TechIcon";
+import { optimizeCloudinaryUrl } from "@/lib/cloudinary-url";
 import { resolveSectionSurface } from "@/lib/section-styles";
 import type {
   AppearanceSettings,
@@ -51,20 +53,18 @@ export function Projects({ projects, sectionConfig }: ProjectsProps) {
     });
   }, [projects, selectedCategory, featuredOnly]);
 
-  const gridClass =
-    filteredProjects.length === 1
-      ? "grid-cols-1"
-      : filteredProjects.length === 2
-        ? "grid-cols-1 md:grid-cols-2"
-        : "grid-cols-1 md:grid-cols-2 lg:grid-cols-3";
+  const fixedCardGridClass = "flex flex-wrap justify-center gap-5";
+  const fixedCardItemClass =
+    "w-full md:w-[calc(50%-0.625rem)] lg:w-[calc(33.333%-0.85rem)] max-w-[440px]";
 
   return (
     <section
       id="projects"
       style={{ ...surfaceStyle, paddingBlock: "var(--cms-section-py)" }}
-      className="border-b border-black/[0.06]"
+      className="relative overflow-hidden"
     >
-      <div className="mx-auto w-full max-w-[1680px] px-4 sm:px-6 lg:px-10">
+      <SectionPurpleBackdrop />
+      <div className="relative z-10 mx-auto w-full max-w-[1680px] px-4 sm:px-6 lg:px-10">
         <SectionReveal>
           <EditorialCardFrame
             title={sectionConfig?.heading || "Selected builds & experiments"}
@@ -139,15 +139,23 @@ export function Projects({ projects, sectionConfig }: ProjectsProps) {
                   : "No projects match the selected filters."}
               </div>
             ) : (
-              <div className={`grid gap-5 ${gridClass}`}>
+              <div className={fixedCardGridClass}>
                 {filteredProjects.map((project, idx) => (
-                  <SectionReveal key={project._id} delay={idx * 0.04}>
+                  <SectionReveal
+                    key={project._id}
+                    delay={idx * 0.04}
+                    className={fixedCardItemClass}
+                  >
                     <article className="glass-card-hover group flex h-full flex-col overflow-hidden rounded-2xl border border-white/[0.1] bg-[#141417]/95 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
                       <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#0a0a0c]">
                         <Image
-                          src={project.thumbnailUrl || "/images/project-placeholder.svg"}
+                          src={optimizeCloudinaryUrl(
+                            project.thumbnailUrl || "/images/project-placeholder.svg",
+                            { width: 960, crop: "limit" }
+                          )}
                           alt={project.title}
                           fill
+                          unoptimized={Boolean(project.thumbnailUrl?.startsWith("/uploads/"))}
                           sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
                           className="object-cover transition-transform duration-500 group-hover:scale-105"
                         />
@@ -295,9 +303,13 @@ export function Projects({ projects, sectionConfig }: ProjectsProps) {
 
               <div className="relative mt-5 aspect-[16/9] w-full overflow-hidden rounded-2xl border border-white/10 bg-[#080808]">
                 <Image
-                  src={activeProject.thumbnailUrl || "/images/project-placeholder.svg"}
+                  src={optimizeCloudinaryUrl(
+                    activeProject.thumbnailUrl || "/images/project-placeholder.svg",
+                    { width: 1280, crop: "limit" }
+                  )}
                   alt={activeProject.title}
                   fill
+                  unoptimized={Boolean(activeProject.thumbnailUrl?.startsWith("/uploads/"))}
                   sizes="(max-width: 768px) 95vw, 640px"
                   className="object-cover"
                 />

@@ -2,28 +2,26 @@ import { v2 as cloudinary } from "cloudinary";
 import crypto from "crypto";
 import fs from "fs/promises";
 import path from "path";
+import {
+  ALLOWED_DOCUMENT_TYPES,
+  ALLOWED_IMAGE_TYPES,
+  folderToMediaCategory,
+  MAX_IMAGE_BYTES,
+  MAX_PDF_BYTES,
+  resolveCloudinaryFolder,
+  type UploadFolder,
+} from "@/lib/cloudinary-url";
+import type { CloudinaryFolder, ImageTransformSettings } from "@/types/portfolio";
 
-export const ALLOWED_IMAGE_TYPES = new Set([
-  "image/jpeg",
-  "image/png",
-  "image/webp",
-  "image/avif",
-  "image/x-icon",
-  "image/vnd.microsoft.icon",
-]);
-
-export const ALLOWED_DOCUMENT_TYPES = new Set(["application/pdf"]);
-
-export const MAX_IMAGE_BYTES = 5 * 1024 * 1024; // 5 MB
-export const MAX_PDF_BYTES = 10 * 1024 * 1024; // 10 MB
-
-export type UploadFolder =
-  | "profile"
-  | "projects"
-  | "certificates"
-  | "cv"
-  | "icons"
-  | "branding";
+export {
+  ALLOWED_DOCUMENT_TYPES,
+  ALLOWED_IMAGE_TYPES,
+  folderToMediaCategory,
+  MAX_IMAGE_BYTES,
+  MAX_PDF_BYTES,
+  resolveCloudinaryFolder,
+  type UploadFolder,
+};
 
 export function isCloudinaryConfigured(): boolean {
   return Boolean(
@@ -33,7 +31,7 @@ export function isCloudinaryConfigured(): boolean {
   );
 }
 
-function configureCloudinary() {
+export function configureCloudinary() {
   cloudinary.config({
     cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
     api_key: process.env.CLOUDINARY_API_KEY,
@@ -42,7 +40,91 @@ function configureCloudinary() {
   });
 }
 
-function hasValidMagicBytes(buffer: Buffer, mimeType: string): boolean {
+export function validateUploadInputs(
+  mimeType: string,
+  fileSize: number,
+  folder: string
+): { isPdf: boolean; cloudinaryFolder: CloudinaryFolder } {
+  const isImage = ALLOWED_IMAGE_TYPES.has(mimeType);
+  const isPdf = ALLOWED_DOCUMENT_TYPES.has(mimeType);
+
+  if (!isImage && !isPdf) {
+    throw new Error(
+      "Unsupported file type. Allowed formats: JPEG, PNG, WebP, AVIF, ICO, and PDF."
+    );
+  }
+
+  const normalized = folder.trim().toLowerCase();
+  const allowsPdf =
+    normalized === "certificates" ||
+    normalized === "portfolio/certificates" ||
+    normalized === "cv";
+
+  if (isPdf && !allowsPdf) {
+    throw new Error(
+      "Only approved image formats (JPEG, PNG, WebP, AVIF, ICO) are allowed for this field."
+    );
+  }
+
+  const maxSize = isPdf ? MAX_PDF_BYTES : MAX_IMAGE_BYTES;
+  if (fileSize <= 0 || fileSize > maxSize) {
+    throw new Error(
+      `File size exceeds limit (${isPdf ? "10 MB" : "5 MB"} maximum).`
+    );
+  }
+
+  return {
+    isPdf,
+    cloudinaryFolder: resolveCloudinaryFolder(folder),
+  };
+}
+
+export interface SignedUploadPayload {
+  cloudName: string;
+  apiKey: string;
+  timestamp: number;
+  signature: string;
+  folder: CloudinaryFolder;
+  resourceType: "image" | "raw";
+}
+
+/**
+ * Generates a server-side Cloudinary upload signature using CLOUDINARY_API_SECRET.
+ * Never returns or exposes the API secret to the client.
+ */
+export function createSignedUploadParams(options: {
+  folder: CloudinaryFolder;
+  resourceType: "image" | "raw";
+}): SignedUploadPayload {
+  if (!isCloudinaryConfigured()) {
+    throw new Error(
+      "Cloudinary credentials are missing. Set CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, and CLOUDINARY_API_SECRET."
+    );
+  }
+
+  configureCloudinary();
+  const timestamp = Math.floor(Date.now() / 1000);
+  const paramsToSign: Record<string, string | number> = {
+    folder: options.folder,
+    timestamp,
+  };
+
+  const signature = cloudinary.utils.api_sign_request(
+    paramsToSign,
+    process.env.CLOUDINARY_API_SECRET!
+  );
+
+  return {
+    cloudName: process.env.CLOUDINARY_CLOUD_NAME!,
+    apiKey: process.env.CLOUDINARY_API_KEY!,
+    timestamp,
+    signature,
+    folder: options.folder,
+    resourceType: options.resourceType,
+  };
+}
+
+export function hasValidMagicBytes(buffer: Buffer, mimeType: string): boolean {
   if (buffer.length < 4) return false;
 
   if (mimeType === "image/jpeg") {
@@ -69,7 +151,12 @@ function hasValidMagicBytes(buffer: Buffer, mimeType: string): boolean {
     mimeType === "image/x-icon" ||
     mimeType === "image/vnd.microsoft.icon"
   ) {
-    return buffer[0] === 0x00 && buffer[1] === 0x00 && buffer[2] === 0x01 && buffer[3] === 0x00;
+    return (
+      buffer[0] === 0x00 &&
+      buffer[1] === 0x00 &&
+      buffer[2] === 0x01 &&
+      buffer[3] === 0x00
+    );
   }
   if (mimeType === "application/pdf") {
     return buffer.subarray(0, 4).toString("ascii") === "%PDF";
@@ -77,38 +164,136 @@ function hasValidMagicBytes(buffer: Buffer, mimeType: string): boolean {
   return false;
 }
 
+/** Lightweight PNG/JPEG/WEBP dimension parser requiring no extra dependencies. */
+export function readImageDimensions(
+  buffer: Buffer,
+  mimeType: string
+): { width?: number; height?: number } {
+  try {
+    if (mimeType === "image/png" && buffer.length >= 24) {
+      return {
+        width: buffer.readUInt32BE(16),
+        height: buffer.readUInt32BE(20),
+      };
+    }
+
+    if (mimeType === "image/jpeg" && buffer.length > 4) {
+      let offset = 2;
+      while (offset + 9 < buffer.length) {
+        if (buffer[offset] !== 0xff) break;
+        const marker = buffer[offset + 1];
+        const length = buffer.readUInt16BE(offset + 2);
+        if (
+          marker >= 0xc0 &&
+          marker <= 0xcf &&
+          marker !== 0xc4 &&
+          marker !== 0xc8 &&
+          marker !== 0xcc
+        ) {
+          return {
+            height: buffer.readUInt16BE(offset + 5),
+            width: buffer.readUInt16BE(offset + 7),
+          };
+        }
+        offset += 2 + length;
+      }
+    }
+
+    if (mimeType === "image/webp" && buffer.length >= 30) {
+      const chunk = buffer.subarray(12, 16).toString("ascii");
+      if (chunk === "VP8 " && buffer.length >= 30) {
+        const w = buffer.readUInt16LE(26) & 0x3fff;
+        const h = buffer.readUInt16LE(28) & 0x3fff;
+        return { width: w, height: h };
+      }
+      if (chunk === "VP8L" && buffer.length >= 25) {
+        const b0 = buffer[21];
+        const b1 = buffer[22];
+        const b2 = buffer[23];
+        const b3 = buffer[24];
+        const w = 1 + (((b1 & 0x3f) << 8) | b0);
+        const h = 1 + (((b3 & 0xf) << 10) | (b2 << 2) | ((b1 & 0xc0) >> 6));
+        return { width: w, height: h };
+      }
+    }
+  } catch {
+    // Ignore malformed metadata gracefully
+  }
+  return {};
+}
+
+/**
+ * Generates a lossless Cloudinary transformation URL from an original upload URL
+ * when crop / rotate / flip transforms are saved, preserving the original asset.
+ */
+export function buildCloudinaryTransformedUrl(
+  originalUrl: string,
+  transform?: ImageTransformSettings
+): string {
+  if (!originalUrl.includes("res.cloudinary.com") || !originalUrl.includes("/upload/")) {
+    return originalUrl;
+  }
+  if (!transform) return originalUrl;
+
+  const ops: string[] = [];
+  if (transform.rotation && transform.rotation !== 0) {
+    ops.push(`a_${Math.round(transform.rotation)}`);
+  }
+  if (transform.flipX) ops.push("a_hflip");
+  if (transform.flipY) ops.push("a_vflip");
+
+  const hasCrop =
+    transform.cropWidth !== undefined &&
+    transform.cropHeight !== undefined &&
+    (transform.cropX !== 0 ||
+      transform.cropY !== 0 ||
+      transform.cropWidth < 99.5 ||
+      transform.cropHeight < 99.5);
+
+  if (hasCrop && transform.cropWidth && transform.cropHeight) {
+    const w = Math.max(0.01, Math.min(1, transform.cropWidth / 100)).toFixed(3);
+    const h = Math.max(0.01, Math.min(1, transform.cropHeight / 100)).toFixed(3);
+    const x = Math.max(0, Math.min(0.99, (transform.cropX || 0) / 100)).toFixed(3);
+    const y = Math.max(0, Math.min(0.99, (transform.cropY || 0) / 100)).toFixed(3);
+    ops.push(`c_crop,g_north_west,w_${w},h_${h},x_${x},y_${y}`);
+  }
+
+  if (ops.length === 0) return originalUrl;
+
+  ops.push("q_auto,f_auto");
+  const [prefix, suffix] = originalUrl.split("/upload/");
+  // Strip any previous transformation segment before version v123... if present
+  const cleanSuffix = suffix.replace(/^([^/]*,[^/]*\/)+/, "");
+  return `${prefix}/upload/${ops.join("/")}/${cleanSuffix}`;
+}
+
 export interface UploadResult {
   url: string;
   publicId: string;
+  folder: CloudinaryFolder;
   fileType: "image" | "pdf";
+  resourceType: "image" | "raw";
+  format: string;
+  mimeType: string;
+  fileHash: string;
   bytes: number;
+  width?: number;
+  height?: number;
   storage: "cloudinary" | "local";
+  metadata?: Record<string, unknown>;
 }
 
 export async function validateAndUploadFile(
   file: File,
-  folder: UploadFolder
+  folder: UploadFolder,
+  options?: { replacePublicId?: string }
 ): Promise<UploadResult> {
   const mimeType = file.type;
-  const isImage = ALLOWED_IMAGE_TYPES.has(mimeType);
-  const isPdf = ALLOWED_DOCUMENT_TYPES.has(mimeType);
-
-  if (!isImage && !isPdf) {
-    throw new Error(
-      "Unsupported file type. Allowed formats: JPEG, PNG, WebP, AVIF, and PDF."
-    );
-  }
-
-  if (folder !== "certificates" && folder !== "cv" && isPdf) {
-    throw new Error("Only image files (JPEG, PNG, WebP, AVIF) are allowed for this field.");
-  }
-
-  const maxSize = isPdf ? MAX_PDF_BYTES : MAX_IMAGE_BYTES;
-  if (file.size <= 0 || file.size > maxSize) {
-    throw new Error(
-      `File size exceeds limit (${isPdf ? "10 MB" : "5 MB"} maximum).`
-    );
-  }
+  const { isPdf, cloudinaryFolder } = validateUploadInputs(
+    mimeType,
+    file.size,
+    folder
+  );
 
   const arrayBuffer = await file.arrayBuffer();
   const buffer = Buffer.from(arrayBuffer);
@@ -117,21 +302,46 @@ export async function validateAndUploadFile(
     throw new Error("File content does not match its declared file type.");
   }
 
+  const fileHash = crypto.createHash("sha256").update(buffer).digest("hex");
+  const dims = isImageDimensionsEligible(isPdf)
+    ? readImageDimensions(buffer, mimeType)
+    : {};
+  const extFormat = mimeType.split("/")[1]?.replace("x-icon", "ico").replace("vnd.microsoft.icon", "ico") || "";
+
   if (isCloudinaryConfigured()) {
     configureCloudinary();
+
+    const uploadOptions: Record<string, unknown> = {
+      folder: cloudinaryFolder,
+      resource_type: isPdf ? "raw" : "image",
+      use_filename: false,
+      unique_filename: true,
+    };
+
+    if (
+      options?.replacePublicId &&
+      !options.replacePublicId.startsWith("local/") &&
+      !options.replacePublicId.startsWith("external/")
+    ) {
+      uploadOptions.public_id = options.replacePublicId;
+      uploadOptions.overwrite = true;
+      uploadOptions.invalidate = true;
+      uploadOptions.unique_filename = false;
+    }
 
     const result = await new Promise<{
       secure_url: string;
       public_id: string;
       bytes: number;
+      width?: number;
+      height?: number;
+      format?: string;
+      resource_type?: string;
+      asset_id?: string;
+      etag?: string;
     }>((resolve, reject) => {
       const uploadStream = cloudinary.uploader.upload_stream(
-        {
-          folder: `career-portfolio/${folder}`,
-          resource_type: isPdf ? "raw" : "image",
-          use_filename: false,
-          unique_filename: true,
-        },
+        uploadOptions,
         (err, res) => {
           if (err || !res) {
             reject(err || new Error("Cloudinary upload failed"));
@@ -146,9 +356,21 @@ export async function validateAndUploadFile(
     return {
       url: result.secure_url,
       publicId: result.public_id,
+      folder: cloudinaryFolder,
       fileType: isPdf ? "pdf" : "image",
+      resourceType: isPdf ? "raw" : "image",
+      format: result.format || extFormat,
+      mimeType,
+      fileHash,
       bytes: result.bytes,
+      width: result.width ?? dims.width,
+      height: result.height ?? dims.height,
       storage: "cloudinary",
+      metadata: {
+        originalFilename: file.name,
+        assetId: result.asset_id,
+        etag: result.etag,
+      },
     };
   }
 
@@ -167,17 +389,65 @@ export async function validateAndUploadFile(
     "image/vnd.microsoft.icon": ".ico",
     "application/pdf": ".pdf",
   };
+  const localFolder = cloudinaryFolder.replace(/^portfolio\//, "");
   const ext = extMap[mimeType] || "";
   const safeName = `${Date.now()}-${crypto.randomBytes(6).toString("hex")}${ext}`;
-  const targetDir = path.join(process.cwd(), "public", "uploads", folder);
+  const targetDir = path.join(process.cwd(), "public", "uploads", localFolder);
   await fs.mkdir(targetDir, { recursive: true });
   await fs.writeFile(path.join(targetDir, safeName), buffer);
 
   return {
-    url: `/uploads/${folder}/${safeName}`,
-    publicId: `local/${folder}/${safeName}`,
+    url: `/uploads/${localFolder}/${safeName}`,
+    publicId: `local/${localFolder}/${safeName}`,
+    folder: cloudinaryFolder,
     fileType: isPdf ? "pdf" : "image",
+    resourceType: isPdf ? "raw" : "image",
+    format: ext.replace(".", "") || extFormat,
+    mimeType,
+    fileHash,
     bytes: buffer.length,
+    width: dims.width,
+    height: dims.height,
     storage: "local",
+    metadata: {
+      originalFilename: file.name,
+    },
   };
+}
+
+function isImageDimensionsEligible(isPdf: boolean): boolean {
+  return !isPdf;
+}
+
+export async function deleteStoredAssetFile(
+  publicId: string,
+  storage: "cloudinary" | "local",
+  fileType: "image" | "pdf"
+): Promise<void> {
+  if (!publicId || publicId.startsWith("external/")) return;
+
+  if (storage === "cloudinary" && isCloudinaryConfigured()) {
+    configureCloudinary();
+    try {
+      await cloudinary.uploader.destroy(publicId, {
+        resource_type: fileType === "pdf" ? "raw" : "image",
+        invalidate: true,
+      });
+    } catch (err) {
+      // Do not fail asset deletion if the remote asset was already deleted on Cloudinary
+      console.warn("[Cloudinary Delete Warning]", err);
+    }
+    return;
+  }
+
+  if (storage === "local" && publicId.startsWith("local/")) {
+    const rel = publicId.replace(/^local\//, "");
+    const safePath = path.normalize(rel).replace(/^(\.\.[/\\])+/, "");
+    const fullPath = path.join(process.cwd(), "public", "uploads", safePath);
+    try {
+      await fs.unlink(fullPath);
+    } catch {
+      // File may already be missing on disk
+    }
+  }
 }

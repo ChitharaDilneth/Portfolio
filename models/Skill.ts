@@ -6,6 +6,7 @@ export interface ISkill extends Document {
   category: SkillCategory;
   iconKey: string;
   iconUrl?: string;
+  iconPublicId?: string;
   isVisible: boolean;
   order: number;
   createdBy?: Types.ObjectId;
@@ -33,6 +34,11 @@ const SkillSchema = new Schema<ISkill>(
       default: "code",
     },
     iconUrl: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+    iconPublicId: {
       type: String,
       trim: true,
       default: "",

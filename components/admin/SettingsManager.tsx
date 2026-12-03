@@ -1,7 +1,6 @@
 "use client";
 
-import { Eye, Globe, Loader2, Save, Send } from "lucide-react";
-import { FileUploadField } from "@/components/admin/FileUploadField";
+import { Eye, Loader2, Save, Send } from "lucide-react";
 import type { SiteConfigPayload } from "@/types/portfolio";
 
 interface SettingsManagerProps {
@@ -19,15 +18,15 @@ export function SettingsManager({
   onAction,
   onOpenPreview,
 }: SettingsManagerProps) {
-  const { seo, footer, visibility } = config;
+  const { footer, visibility } = config;
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h2 className="text-xl font-bold text-[#111111]">Website Settings</h2>
+          <h2 className="text-xl font-bold text-[#111111]">Site Settings</h2>
           <p className="text-sm text-zinc-500">
-            Configure SEO metadata, logo &amp; favicon, footer content, and maintenance mode.
+            Configure footer content, public site visibility, and maintenance mode (SEO &amp; Branding have their dedicated SEO Manager tab).
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -49,96 +48,6 @@ export function SettingsManager({
             {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
             Publish Settings
           </button>
-        </div>
-      </div>
-
-      {/* SEO Metadata */}
-      <div className="space-y-4 rounded-3xl border border-zinc-200 bg-white p-6">
-        <h3 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-zinc-600">
-          <Globe className="h-4 w-4 text-[#8B5CF6]" />
-          SEO &amp; Branding
-        </h3>
-
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div className="sm:col-span-2">
-            <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-zinc-700">
-              SEO Site Title
-            </label>
-            <input
-              type="text"
-              value={seo.siteTitle}
-              onChange={(e) =>
-                onChange({ ...config, seo: { ...seo, siteTitle: e.target.value } })
-              }
-              className="h-11 w-full rounded-xl border border-zinc-300 px-3.5 text-sm outline-none focus:border-[#8B5CF6]"
-            />
-          </div>
-
-          <div className="sm:col-span-2">
-            <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-zinc-700">
-              SEO Meta Description
-            </label>
-            <textarea
-              rows={3}
-              value={seo.siteDescription}
-              onChange={(e) =>
-                onChange({
-                  ...config,
-                  seo: { ...seo, siteDescription: e.target.value },
-                })
-              }
-              className="w-full rounded-xl border border-zinc-300 p-3.5 text-sm outline-none focus:border-[#8B5CF6]"
-            />
-          </div>
-
-          <div className="sm:col-span-2">
-            <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-zinc-700">
-              SEO Keywords (comma-separated)
-            </label>
-            <input
-              type="text"
-              value={seo.keywords.join(", ")}
-              onChange={(e) =>
-                onChange({
-                  ...config,
-                  seo: {
-                    ...seo,
-                    keywords: e.target.value
-                      .split(",")
-                      .map((s) => s.trim())
-                      .filter(Boolean),
-                  },
-                })
-              }
-              className="h-11 w-full rounded-xl border border-zinc-300 px-3.5 text-sm outline-none focus:border-[#8B5CF6]"
-            />
-          </div>
-
-          <FileUploadField
-            label="Brand Logo Image (Optional)"
-            folder="branding"
-            accept="image/png,image/jpeg,image/webp,image/avif"
-            value={seo.logoUrl}
-            onChangeUrl={(url) =>
-              onChange({ ...config, seo: { ...seo, logoUrl: url } })
-            }
-            onUploaded={({ url }) =>
-              onChange({ ...config, seo: { ...seo, logoUrl: url } })
-            }
-          />
-
-          <FileUploadField
-            label="Favicon (.ico / .png)"
-            folder="branding"
-            accept="image/x-icon,image/vnd.microsoft.icon,image/png,image/webp"
-            value={seo.faviconUrl}
-            onChangeUrl={(url) =>
-              onChange({ ...config, seo: { ...seo, faviconUrl: url } })
-            }
-            onUploaded={({ url }) =>
-              onChange({ ...config, seo: { ...seo, faviconUrl: url } })
-            }
-          />
         </div>
       </div>
 

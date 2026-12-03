@@ -7,27 +7,32 @@ import {
   requireAdminApi,
   revalidatePortfolioPaths,
 } from "@/lib/api-helpers";
-import { getAdminSession } from "@/lib/auth";
+import { getAdminSession, hasAdminPermission } from "@/lib/auth";
+import { computeChangedFields } from "@/lib/config-diff";
 import { DEFAULT_SITE_SETTINGS } from "@/lib/default-data";
 import { dbConnect, isDatabaseConfigured } from "@/lib/mongodb";
 import { siteConfigSchema } from "@/lib/validations";
 import { SiteSettings } from "@/models/SiteSettings";
+import { SiteVersion } from "@/models/SiteVersion";
 import type { SiteConfigPayload } from "@/types/portfolio";
 
 const updateSettingsRequestSchema = z.object({
   action: z.enum(["save_draft", "publish", "discard_draft", "reset_defaults"]),
   data: siteConfigSchema.optional(),
+  versionDescription: z.string().trim().max(300).optional(),
 });
 
 function extractConfig(doc: SiteConfigPayload): SiteConfigPayload {
-  return {
-    appearance: doc.appearance,
-    sections: doc.sections,
-    navigation: doc.navigation,
-    seo: doc.seo,
-    footer: doc.footer,
-    visibility: doc.visibility,
-  };
+  return JSON.parse(
+    JSON.stringify({
+      appearance: doc.appearance,
+      sections: doc.sections,
+      navigation: doc.navigation,
+      seo: doc.seo,
+      footer: doc.footer,
+      visibility: doc.visibility,
+    })
+  ) as SiteConfigPayload;
 }
 
 export async function GET(request: NextRequest) {
@@ -65,12 +70,26 @@ export async function GET(request: NextRequest) {
 }
 
 export async function PUT(request: NextRequest) {
-  const { session, response } = await requireAdminApi("appearance");
-  if (response || !session) return response!;
+  const session = await getAdminSession();
+  if (!session) {
+    return jsonError("Unauthorized.", 401);
+  }
+  const hasSettingsAccess =
+    hasAdminPermission(session, "appearance") ||
+    hasAdminPermission(session, "layout") ||
+    hasAdminPermission(session, "settings");
+  if (!hasSettingsAccess) {
+    // Delegate exact 403 shape for appearance checks
+    const { response } = await requireAdminApi("appearance");
+    if (response) return response;
+  }
 
   try {
     const body = await request.json();
-    const { action, data } = updateSettingsRequestSchema.parse(body);
+    const { action, data, versionDescription } =
+      updateSettingsRequestSchema.parse(body);
+
+    await dbConnect();
 
     let existing = await SiteSettings.findOne().sort({ updatedAt: -1 });
     if (!existing) {
@@ -94,7 +113,31 @@ export async function PUT(request: NextRequest) {
     }
 
     if (action === "publish") {
-      const source = data ?? existing.draft ?? extractConfig(existing);
+      const previousConfig = extractConfig(existing.toObject());
+      const source = data
+        ? extractConfig(data)
+        : existing.draft
+          ? extractConfig(existing.draft)
+          : previousConfig;
+
+      const latestVersion = await SiteVersion.findOne()
+        .sort({ versionNumber: -1 })
+        .select("versionNumber")
+        .lean();
+      const nextVersionNumber = (latestVersion?.versionNumber ?? 0) + 1;
+
+      await SiteVersion.create({
+        versionNumber: nextVersionNumber,
+        description:
+          versionDescription || `Published update (v${nextVersionNumber})`,
+        changedFields: computeChangedFields(previousConfig, source),
+        publishedBy: session.user.id,
+        publishedByName: session.user.name || "Administrator",
+        publishedByEmail: session.user.email || "",
+        previousConfig,
+        publishedConfig: source,
+      });
+
       existing.appearance = source.appearance;
       existing.sections = source.sections;
       existing.navigation = source.navigation;
@@ -117,8 +160,26 @@ export async function PUT(request: NextRequest) {
       return jsonOk(existing.toObject());
     }
 
-    // reset_defaults
+    // reset_defaults (also snapshots previous config before resetting)
+    const previousConfig = extractConfig(existing.toObject());
     const defaults = extractConfig(DEFAULT_SITE_SETTINGS);
+    const latestVersion = await SiteVersion.findOne()
+      .sort({ versionNumber: -1 })
+      .select("versionNumber")
+      .lean();
+    const nextVersionNumber = (latestVersion?.versionNumber ?? 0) + 1;
+
+    await SiteVersion.create({
+      versionNumber: nextVersionNumber,
+      description: versionDescription || "Reset site settings to defaults",
+      changedFields: computeChangedFields(previousConfig, defaults),
+      publishedBy: session.user.id,
+      publishedByName: session.user.name || "Administrator",
+      publishedByEmail: session.user.email || "",
+      previousConfig,
+      publishedConfig: defaults,
+    });
+
     existing.appearance = defaults.appearance;
     existing.sections = defaults.sections;
     existing.navigation = defaults.navigation;

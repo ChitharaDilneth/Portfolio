@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 export function useCrudCollection<T extends { _id: string }>(
@@ -7,7 +8,14 @@ export function useCrudCollection<T extends { _id: string }>(
   initialItems: T[],
   onStatsRefresh?: () => Promise<void>
 ) {
+  const router = useRouter();
+  const [prevInitial, setPrevInitial] = useState<T[]>(initialItems);
   const [items, setItems] = useState<T[]>(initialItems);
+
+  if (prevInitial !== initialItems) {
+    setPrevInitial(initialItems);
+    setItems(initialItems);
+  }
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [feedback, setFeedback] = useState<{
@@ -39,13 +47,14 @@ export function useCrudCollection<T extends { _id: string }>(
       setItems((prev) =>
         editingId
           ? prev.map((item) => (item._id === editingId ? saved : item))
-          : [saved, ...prev]
+          : [...prev, saved]
       );
       setFeedback({
         type: "success",
         text: editingId ? "Record updated successfully." : "Record created successfully.",
       });
       if (onStatsRefresh) await onStatsRefresh();
+      router.refresh();
       return true;
     } catch {
       setFeedback({ type: "error", text: "Network error while saving." });
@@ -72,6 +81,7 @@ export function useCrudCollection<T extends { _id: string }>(
       setItems((prev) => prev.filter((item) => item._id !== id));
       setFeedback({ type: "success", text: "Record deleted." });
       if (onStatsRefresh) await onStatsRefresh();
+      router.refresh();
       return true;
     } catch {
       setFeedback({ type: "error", text: "Network error while deleting." });

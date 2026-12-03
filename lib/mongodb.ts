@@ -53,6 +53,10 @@ export async function dbConnect(): Promise<Mongoose> {
     return cached.conn;
   }
 
+  if (mongoose.connection.readyState !== 1) {
+    cached.conn = null;
+  }
+
   const uri = process.env.MONGODB_URI;
   if (!uri || !isDatabaseConfigured()) {
     throw new Error(
@@ -67,7 +71,8 @@ export async function dbConnect(): Promise<Mongoose> {
         dbName,
         bufferCommands: false,
         maxPoolSize: 10,
-        serverSelectionTimeoutMS: 10000,
+        connectTimeoutMS: 5000,
+        serverSelectionTimeoutMS: 5000,
       })
       .then((m) => m);
   }
@@ -75,6 +80,7 @@ export async function dbConnect(): Promise<Mongoose> {
   try {
     cached.conn = await cached.promise;
   } catch (error) {
+    cached.conn = null;
     cached.promise = null;
     throw new Error(sanitizeDbError(error));
   }

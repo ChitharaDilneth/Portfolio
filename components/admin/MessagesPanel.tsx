@@ -1,7 +1,7 @@
 "use client";
 
-import { Mail, MailOpen, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { ChevronLeft, ChevronRight, Mail, MailOpen, Search, Trash2 } from "lucide-react";
+import { useMemo, useState } from "react";
 import { AdminModal, ConfirmDialog } from "@/components/admin/AdminModal";
 import type { MessageDTO } from "@/types/portfolio";
 
@@ -9,6 +9,9 @@ interface MessagesPanelProps {
   initialMessages: MessageDTO[];
   onStatsRefresh: () => Promise<void>;
 }
+
+type ReadFilter = "all" | "unread" | "read";
+const PAGE_SIZE = 8;
 
 export function MessagesPanel({
   initialMessages,
@@ -18,6 +21,35 @@ export function MessagesPanel({
   const [selected, setSelected] = useState<MessageDTO | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<MessageDTO | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [query, setQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState<ReadFilter>("all");
+  const [page, setPage] = useState(1);
+
+  const filteredMessages = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return messages.filter((msg) => {
+      if (statusFilter === "unread" && msg.isRead) return false;
+      if (statusFilter === "read" && !msg.isRead) return false;
+      if (!q) return true;
+      return (
+        msg.fullName.toLowerCase().includes(q) ||
+        msg.email.toLowerCase().includes(q) ||
+        msg.subject.toLowerCase().includes(q) ||
+        msg.message.toLowerCase().includes(q)
+      );
+    });
+  }, [messages, query, statusFilter]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredMessages.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const pagedMessages = filteredMessages.slice(
+    (safePage - 1) * PAGE_SIZE,
+    safePage * PAGE_SIZE
+  );
+  const unreadCount = useMemo(
+    () => messages.filter((m) => !m.isRead).length,
+    [messages]
+  );
 
   async function toggleRead(msg: MessageDTO) {
     const res = await fetch(`/api/messages/${msg._id}`, {
@@ -57,9 +89,52 @@ export function MessagesPanel({
 
   return (
     <div className="space-y-4">
-      {messages.length === 0 ? (
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-zinc-200 bg-white p-3.5">
+        <div className="relative min-w-[220px] flex-1">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setPage(1);
+            }}
+            placeholder="Search by sender, email, subject, or message..."
+            className="h-9 w-full rounded-xl border border-zinc-200 bg-zinc-50 pl-9 pr-3 text-sm text-[#111111] outline-none focus:border-[#8B5CF6] focus:bg-white"
+          />
+        </div>
+        <div className="flex items-center gap-1.5 rounded-xl bg-zinc-100 p-1 text-xs font-semibold">
+          {(
+            [
+              { id: "all", label: `All (${messages.length})` },
+              { id: "unread", label: `Unread (${unreadCount})` },
+              { id: "read", label: `Read (${messages.length - unreadCount})` },
+            ] as const
+          ).map((f) => (
+            <button
+              key={f.id}
+              type="button"
+              onClick={() => {
+                setStatusFilter(f.id);
+                setPage(1);
+              }}
+              className={`rounded-lg px-3 py-1.5 transition-colors ${
+                statusFilter === f.id
+                  ? "bg-white text-[#111111] shadow-xs"
+                  : "text-zinc-600 hover:text-[#111111]"
+              }`}
+            >
+              {f.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {filteredMessages.length === 0 ? (
         <div className="rounded-3xl border border-dashed border-zinc-300 bg-white p-12 text-center text-sm text-zinc-500">
-          No contact messages received yet.
+          {messages.length === 0
+            ? "No contact messages received yet."
+            : "No messages match the current search or status filter."}
         </div>
       ) : (
         <div className="overflow-hidden rounded-3xl border border-zinc-200 bg-white">
@@ -75,7 +150,7 @@ export function MessagesPanel({
                 </tr>
               </thead>
               <tbody className="divide-y divide-zinc-100">
-                {messages.map((msg) => (
+                {pagedMessages.map((msg) => (
                   <tr
                     key={msg._id}
                     className={`transition-colors hover:bg-zinc-50 ${
@@ -140,6 +215,38 @@ export function MessagesPanel({
               </tbody>
             </table>
           </div>
+          {totalPages > 1 && (
+            <div className="flex items-center justify-between border-t border-zinc-200 bg-zinc-50/70 px-5 py-3 text-xs text-zinc-600">
+              <span>
+                Showing {(safePage - 1) * PAGE_SIZE + 1}–
+                {Math.min(safePage * PAGE_SIZE, filteredMessages.length)} of{" "}
+                {filteredMessages.length}
+              </span>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={safePage <= 1}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  className="inline-flex h-8 items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2.5 font-semibold text-zinc-700 hover:border-[#8B5CF6] disabled:opacity-40"
+                >
+                  <ChevronLeft className="h-3.5 w-3.5" />
+                  Prev
+                </button>
+                <span className="px-2 font-mono font-semibold">
+                  {safePage} / {totalPages}
+                </span>
+                <button
+                  type="button"
+                  disabled={safePage >= totalPages}
+                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                  className="inline-flex h-8 items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2.5 font-semibold text-zinc-700 hover:border-[#8B5CF6] disabled:opacity-40"
+                >
+                  Next
+                  <ChevronRight className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       )}
 

@@ -1,5 +1,10 @@
 import mongoose, { Document, Model, Schema, Types } from "mongoose";
-import type { AboutCardData, FloatingTechIcon } from "@/types/portfolio";
+import type {
+  AboutCardData,
+  AboutSectionConfig,
+  FloatingTechIcon,
+  ImageTransformSettings,
+} from "@/types/portfolio";
 
 export interface IProfile extends Document {
   fullName: string;
@@ -9,6 +14,7 @@ export interface IProfile extends Document {
   shortBio: string;
   profileImageUrl: string;
   profileImagePublicId?: string;
+  profileImageTransform?: ImageTransformSettings;
   cvUrl: string;
   location: string;
   availabilityStatus: string;
@@ -24,6 +30,8 @@ export interface IProfile extends Document {
   focusAreasCard: AboutCardData;
   academicsCard: AboutCardData;
   careerPhilosophyCard: AboutCardData;
+  aboutCards?: AboutCardData[];
+  aboutConfig?: AboutSectionConfig;
   floatingTechIcons: FloatingTechIcon[];
   updatedBy?: Types.ObjectId;
   createdAt: Date;
@@ -36,6 +44,7 @@ const AboutCardSchema = new Schema<AboutCardData>(
     description: { type: String, required: true, trim: true },
     highlights: { type: [String], default: [] },
     iconKey: { type: String, default: "", trim: true },
+    isVisible: { type: Boolean, default: true },
   },
   { _id: false }
 );
@@ -57,6 +66,7 @@ const ProfileSchema = new Schema<IProfile>(
     shortBio: { type: String, required: [true, "Short bio is required"], trim: true, maxlength: 500 },
     profileImageUrl: { type: String, default: "/images/profile-placeholder.svg", trim: true },
     profileImagePublicId: { type: String, trim: true },
+    profileImageTransform: { type: Schema.Types.Mixed, default: undefined },
     cvUrl: { type: String, default: "", trim: true },
     location: { type: String, required: [true, "Location is required"], trim: true, maxlength: 120 },
     availabilityStatus: { type: String, required: [true, "Availability status is required"], trim: true, maxlength: 160 },
@@ -78,6 +88,8 @@ const ProfileSchema = new Schema<IProfile>(
     focusAreasCard: { type: AboutCardSchema, required: true },
     academicsCard: { type: AboutCardSchema, required: true },
     careerPhilosophyCard: { type: AboutCardSchema, required: true },
+    aboutCards: { type: [AboutCardSchema], default: undefined },
+    aboutConfig: { type: Schema.Types.Mixed, default: undefined },
     floatingTechIcons: { type: [FloatingTechIconSchema], default: [] },
     updatedBy: { type: Schema.Types.ObjectId, ref: "Admin" },
   },

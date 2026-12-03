@@ -10,6 +10,7 @@ export interface ICertificate extends Document {
   filePublicId?: string;
   fileType: "image" | "pdf";
   description?: string;
+  isVisible: boolean;
   order: number;
   createdBy?: Types.ObjectId;
   createdAt: Date;
@@ -37,6 +38,7 @@ const CertificateSchema = new Schema<ICertificate>(
       required: true,
     },
     description: { type: String, trim: true, maxlength: 600 },
+    isVisible: { type: Boolean, default: true },
     order: { type: Number, default: 0 },
     createdBy: { type: Schema.Types.ObjectId, ref: "Admin" },
   },
@@ -44,6 +46,16 @@ const CertificateSchema = new Schema<ICertificate>(
 );
 
 CertificateSchema.index({ order: 1, createdAt: -1 });
+
+const existingCertificateModel = mongoose.models.Certificate as
+  | Model<ICertificate>
+  | undefined;
+if (
+  existingCertificateModel &&
+  !existingCertificateModel.schema.path("isVisible")
+) {
+  mongoose.deleteModel("Certificate");
+}
 
 export const Certificate: Model<ICertificate> =
   mongoose.models.Certificate || mongoose.model<ICertificate>("Certificate", CertificateSchema);

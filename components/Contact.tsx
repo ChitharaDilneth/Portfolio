@@ -11,7 +11,8 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { SectionReveal } from "@/components/MotionPrimitives";
-import { GithubIcon, LinkedinIcon } from "@/components/TechIcon";
+import { SectionPurpleBackdrop } from "@/components/SectionDividerBadge";
+import { GithubIcon, LinkedinIcon, TechIcon } from "@/components/TechIcon";
 import { resolveSectionSurface } from "@/lib/section-styles";
 import type {
   ProfileDTO,
@@ -40,12 +41,15 @@ export function Contact({ profile, socialLinks, sectionConfig }: ContactProps) {
 
   const { surfaceStyle } = resolveSectionSurface(sectionConfig);
 
-  const githubLink = socialLinks.find(
-    (s) => s.platform.toLowerCase().includes("github") || s.iconKey === "github"
-  );
-  const linkedinLink = socialLinks.find(
-    (s) => s.platform.toLowerCase().includes("linkedin") || s.iconKey === "linkedin"
-  );
+  const nonEmailSocialLinks = socialLinks.filter((s) => {
+    const key = s.iconKey.toLowerCase();
+    const platform = s.platform.toLowerCase();
+    const url = s.url.toLowerCase();
+    return key !== "mail" && platform !== "email" && !url.startsWith("mailto:");
+  });
+  const visibleSocialLinks = nonEmailSocialLinks.some((s) => s.isPrimary !== false)
+    ? nonEmailSocialLinks.filter((s) => s.isPrimary !== false)
+    : nonEmailSocialLinks;
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -114,8 +118,10 @@ export function Contact({ profile, socialLinks, sectionConfig }: ContactProps) {
     <section
       id="contact"
       style={{ ...surfaceStyle, paddingBlock: "var(--cms-section-py)" }}
+      className="relative overflow-hidden"
     >
-      <div className="mx-auto w-full max-w-[1680px] px-4 sm:px-6 lg:px-10">
+      <SectionPurpleBackdrop />
+      <div className="relative z-10 mx-auto w-full max-w-[1680px] px-4 sm:px-6 lg:px-10">
         <SectionReveal>
           <div className="relative overflow-hidden rounded-[28px] border border-white/[0.09] bg-[#0e0e11] px-6 py-11 shadow-[0_24px_70px_rgba(0,0,0,0.22)] sm:px-10 sm:py-14 lg:px-12 lg:py-14">
             {/* Subtle corner metallic sheen */}
@@ -317,47 +323,37 @@ export function Contact({ profile, socialLinks, sectionConfig }: ContactProps) {
                           </div>
                         </a>
 
-                        {linkedinLink && (
-                          <a
-                            href={linkedinLink.url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="flex items-start gap-3.5 rounded-xl border border-white/[0.09] bg-[#1b1b1f]/90 p-3.5 transition-colors hover:border-white/30"
-                          >
-                            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/[0.12] bg-white/[0.05] text-white">
-                              <LinkedinIcon className="h-4 w-4" />
-                            </span>
-                            <div className="min-w-0">
-                              <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
-                                LinkedIn
-                              </p>
-                              <p className="mt-0.5 truncate text-sm font-semibold text-white">
-                                {linkedinLink.label}
-                              </p>
-                            </div>
-                          </a>
-                        )}
-
-                        {githubLink && (
-                          <a
-                            href={githubLink.url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="flex items-start gap-3.5 rounded-xl border border-white/[0.09] bg-[#1b1b1f]/90 p-3.5 transition-colors hover:border-white/30"
-                          >
-                            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/[0.12] bg-white/[0.05] text-white">
-                              <GithubIcon className="h-4 w-4" />
-                            </span>
-                            <div className="min-w-0">
-                              <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
-                                GitHub
-                              </p>
-                              <p className="mt-0.5 truncate text-sm font-semibold text-white">
-                                {githubLink.label}
-                              </p>
-                            </div>
-                          </a>
-                        )}
+                        {visibleSocialLinks.map((link) => {
+                          const key = link.iconKey.toLowerCase();
+                          const isExternal = link.url.startsWith("http");
+                          return (
+                            <a
+                              key={link._id}
+                              href={link.url}
+                              target={isExternal ? "_blank" : undefined}
+                              rel={isExternal ? "noopener noreferrer" : undefined}
+                              className="flex items-start gap-3.5 rounded-xl border border-white/[0.09] bg-[#1b1b1f]/90 p-3.5 transition-colors hover:border-white/30"
+                            >
+                              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/[0.12] bg-white/[0.05] text-white">
+                                {key === "github" ? (
+                                  <GithubIcon className="h-4 w-4" />
+                                ) : key === "linkedin" ? (
+                                  <LinkedinIcon className="h-4 w-4" />
+                                ) : (
+                                  <TechIcon iconKey={link.iconKey} className="h-4 w-4" />
+                                )}
+                              </span>
+                              <div className="min-w-0">
+                                <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                                  {link.platform}
+                                </p>
+                                <p className="mt-0.5 truncate text-sm font-semibold text-white">
+                                  {link.label}
+                                </p>
+                              </div>
+                            </a>
+                          );
+                        })}
                       </div>
                     </div>
 

@@ -63,14 +63,136 @@ body {
 
 /* Frosted metallic silver-grey tile (hero right grid) */
 .silver-glass-tile {
-  background: linear-gradient(180deg, #e4e4e7 0%, #a1a1aa 100%);
-  border: 1px solid rgba(255, 255, 255, 0.55);
-  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.85), 0 8px 22px rgba(0, 0, 0, 0.55);
+  background: radial-gradient(circle at 50% 42%, #b6b7be 0%, #c6c7ce 55%, #e5e6eb 100%);
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  box-shadow:
+    inset 0 2px 4px rgba(255, 255, 255, 0.9),
+    inset 0 -2px 5px rgba(82, 82, 91, 0.28),
+    0 8px 22px rgba(0, 0, 0, 0.6);
 }
 
 .silver-glass-tile:hover {
   background: linear-gradient(180deg, #ffffff 0%, #d4d4d8 100%);
   box-shadow: inset 0 1px 2px rgba(255, 255, 255, 1), 0 10px 28px rgba(255, 255, 255, 0.18);
+}
+
+/* Apple-inspired dual circular orbital stage around hero portrait */
+@keyframes hero-orbit-cw {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes hero-orbit-ccw {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(-360deg);
+  }
+}
+
+.hero-orbit-stage {
+  --orbit-inner: 220px;
+  --orbit-outer: 332px;
+}
+
+@media (min-width: 640px) {
+  .hero-orbit-stage {
+    --orbit-inner: 320px;
+    --orbit-outer: 484px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .hero-orbit-stage {
+    --orbit-inner: 386px;
+    --orbit-outer: 572px;
+  }
+}
+
+@media (min-width: 1280px) {
+  .hero-orbit-stage {
+    --orbit-inner: 444px;
+    --orbit-outer: 656px;
+  }
+}
+
+.hero-orbit-ring-cw {
+  animation: hero-orbit-cw 34s linear infinite;
+  will-change: transform;
+}
+
+.hero-orbit-counter-cw {
+  animation: hero-orbit-ccw 34s linear infinite;
+  will-change: transform;
+}
+
+.hero-orbit-ring-ccw {
+  animation: hero-orbit-ccw 46s linear infinite;
+  will-change: transform;
+}
+
+.hero-orbit-counter-ccw {
+  animation: hero-orbit-cw 46s linear infinite;
+  will-change: transform;
+}
+
+.hero-orbit-apple-glow {
+  background: conic-gradient(
+    from 0deg,
+    rgba(168, 85, 247, 0.8),
+    rgba(236, 72, 153, 0.55),
+    rgba(56, 189, 248, 0.6),
+    rgba(16, 185, 129, 0.5),
+    rgba(245, 158, 11, 0.5),
+    rgba(139, 92, 246, 0.82),
+    rgba(168, 85, 247, 0.8)
+  );
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 1px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 1px));
+}
+
+.hero-orbit-badge {
+  background-color: #c6c7ce;
+  background-image: radial-gradient(circle at 50% 42%, #b6b7be 0%, #c6c7ce 55%, #e5e6eb 100%);
+  border: 1px solid #e5e6eb;
+  color: #111111;
+  opacity: 1;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  box-shadow:
+    inset 0 2px 4px rgba(255, 255, 255, 0.92),
+    inset 0 -2px 5px rgba(82, 82, 91, 0.28),
+    0 8px 22px rgba(0, 0, 0, 0.65);
+  transition:
+    transform 0.25s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.25s ease,
+    box-shadow 0.25s ease,
+    background 0.25s ease;
+}
+
+.hero-orbit-badge:hover {
+  transform: scale(1.14);
+  border-color: #ffffff;
+  background-color: #ffffff;
+  background-image: linear-gradient(180deg, #ffffff 0%, #d4d4d8 100%);
+  box-shadow:
+    inset 0 1px 2px rgba(255, 255, 255, 1),
+    0 12px 28px rgba(0, 0, 0, 0.72),
+    0 0 20px rgba(255, 255, 255, 0.24);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-orbit-ring-cw,
+  .hero-orbit-counter-cw,
+  .hero-orbit-ring-ccw,
+  .hero-orbit-counter-ccw {
+    animation-play-state: paused;
+  }
 }
 
 /* Soft elevated light tile (hero left social icons) */

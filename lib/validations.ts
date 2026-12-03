@@ -2,8 +2,8 @@ import { z } from "zod";
 import {
   ADMIN_PERMISSIONS,
   ADMIN_ROLES,
-  EDUCATION_STATUSES,
   EXPERIENCE_TYPES,
+  MEDIA_CATEGORIES,
   SECTION_KEYS,
   SKILL_CATEGORIES,
 } from "@/types/portfolio";
@@ -26,6 +26,116 @@ export const aboutCardSchema = z.object({
   description: z.string().trim().min(4).max(800),
   highlights: z.array(z.string().trim().min(1).max(160)).max(8).default([]),
   iconKey: z.string().trim().max(40).optional().default(""),
+  isVisible: z.boolean().optional().default(true),
+});
+
+export const imageTransformSchema = z.object({
+  aspectPreset: z.enum(["free", "1:1", "4:5", "16:9", "3:2"]).optional().default("free"),
+  cropX: z.coerce.number().min(0).max(100).optional().default(0),
+  cropY: z.coerce.number().min(0).max(100).optional().default(0),
+  cropWidth: z.coerce.number().min(1).max(100).optional().default(100),
+  cropHeight: z.coerce.number().min(1).max(100).optional().default(100),
+  zoom: z.coerce.number().min(0.25).max(4).optional().default(1),
+  rotation: z.coerce.number().min(-360).max(360).optional().default(0),
+  flipX: z.boolean().optional().default(false),
+  flipY: z.boolean().optional().default(false),
+  objectFit: z.enum(["cover", "contain", "fill"]).optional().default("cover"),
+  focalX: z.coerce.number().min(0).max(100).optional().default(50),
+  focalY: z.coerce.number().min(0).max(100).optional().default(50),
+  objectPosition: z.string().trim().max(40).optional().default("50% 50%"),
+  scale: z.coerce.number().min(0.25).max(3).optional().default(1),
+});
+
+export const aboutSectionConfigSchema = z.object({
+  sectionEnabled: z.boolean().optional(),
+  outerBackground: z.string().trim().max(40).optional(),
+  outerPaddingY: z.enum(["compact", "default", "spacious"]).optional(),
+  containerBackground: z.string().trim().max(40).optional(),
+  containerBorderColor: z.string().trim().max(40).optional(),
+  containerRadiusPx: z.coerce.number().min(0).max(60).optional(),
+  showCornerGlows: z.boolean().optional(),
+  headingColor: z.string().trim().max(40).optional(),
+  showDivider: z.boolean().optional(),
+  dividerColor: z.string().trim().max(40).optional(),
+  subtitleText: z.string().trim().max(300).optional(),
+  bioColor: z.string().trim().max(40).optional(),
+  bioAlign: z.enum(["center", "left", "right", "justify"]).optional(),
+  bioSize: z.enum(["sm", "md", "lg"]).optional(),
+  aboutImageUrl: safeUrlSchema.optional(),
+  aboutImagePublicId: z.string().trim().max(260).optional(),
+  aboutImageTransform: imageTransformSchema.optional(),
+  gridColumns: z.coerce
+    .number()
+    .pipe(z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]))
+    .optional(),
+  cardBackground: z.string().trim().max(40).optional(),
+  cardBorderColor: z.string().trim().max(40).optional(),
+  cardRadiusPx: z.coerce.number().min(0).max(48).optional(),
+  cardAlign: z.enum(["center", "left"]).optional(),
+  cardTitleColor: z.string().trim().max(40).optional(),
+  cardTextColor: z.string().trim().max(40).optional(),
+  cardIconBg: z.string().trim().max(40).optional(),
+  cardIconColor: z.string().trim().max(40).optional(),
+});
+
+export const mediaAssetCreateSchema = z.object({
+  title: z.string().trim().min(1, "Media title is required").max(160),
+  altText: z.string().trim().max(240).optional().default(""),
+  url: safeUrlSchema.refine((v) => v.length > 0, "Media URL is required"),
+  publicId: z.string().trim().min(1).max(260),
+  originalUrl: safeUrlSchema.optional(),
+  originalPublicId: z.string().trim().max(260).optional().default(""),
+  folder: z.string().trim().max(120).optional().default("portfolio/general"),
+  category: z.enum(MEDIA_CATEGORIES).default("other"),
+  fileType: z.enum(["image", "pdf"]).default("image"),
+  resourceType: z.enum(["image", "raw"]).optional().default("image"),
+  format: z.string().trim().max(24).optional().default(""),
+  mimeType: z.string().trim().max(80).optional().default(""),
+  fileHash: z.string().trim().max(128).optional().default(""),
+  bytes: z.coerce.number().min(0).default(0),
+  width: z.coerce.number().int().min(0).optional(),
+  height: z.coerce.number().int().min(0).optional(),
+  storage: z.enum(["cloudinary", "local"]).default("local"),
+  transformSettings: imageTransformSchema.optional(),
+  metadata: z.record(z.string(), z.unknown()).optional(),
+});
+
+export const mediaAssetUpdateSchema = z.object({
+  title: z.string().trim().min(1).max(160).optional(),
+  altText: z.string().trim().max(240).optional(),
+  folder: z.string().trim().max(120).optional(),
+  category: z.enum(MEDIA_CATEGORIES).optional(),
+  url: safeUrlSchema.optional(),
+  publicId: z.string().trim().max(260).optional(),
+  width: z.coerce.number().int().min(0).optional(),
+  height: z.coerce.number().int().min(0).optional(),
+  bytes: z.coerce.number().min(0).optional(),
+  transformSettings: imageTransformSchema.optional(),
+});
+
+export const cloudinarySignSchema = z.object({
+  folder: z.string().trim().min(1).max(120).default("general"),
+  mimeType: z.string().trim().min(1).max(80),
+  fileSize: z.coerce.number().int().positive(),
+  fileHash: z.string().trim().max(128).optional(),
+  replaceAssetId: z.string().trim().max(64).optional(),
+  skipDedupe: z.boolean().optional().default(false),
+});
+
+export const mediaReplaceJsonSchema = z.object({
+  url: safeUrlSchema.refine((v) => v.length > 0, "Media URL is required"),
+  publicId: z.string().trim().min(1).max(260),
+  folder: z.string().trim().max(120).optional(),
+  fileType: z.enum(["image", "pdf"]).optional().default("image"),
+  resourceType: z.enum(["image", "raw"]).optional().default("image"),
+  format: z.string().trim().max(24).optional().default(""),
+  mimeType: z.string().trim().max(80).optional().default(""),
+  fileHash: z.string().trim().max(128).optional().default(""),
+  bytes: z.coerce.number().min(0).default(0),
+  width: z.coerce.number().int().min(0).optional(),
+  height: z.coerce.number().int().min(0).optional(),
+  storage: z.enum(["cloudinary", "local"]).optional().default("cloudinary"),
+  metadata: z.record(z.string(), z.unknown()).optional(),
 });
 
 export const floatingTechIconSchema = z.object({
@@ -41,6 +151,7 @@ export const profileSchema = z.object({
   shortBio: z.string().trim().min(10, "Short bio is required").max(500),
   profileImageUrl: safeUrlSchema.default("/images/profile-placeholder.svg"),
   profileImagePublicId: z.string().trim().max(200).optional(),
+  profileImageTransform: imageTransformSchema.optional(),
   cvUrl: safeUrlSchema.default(""),
   location: z.string().trim().min(2, "Location is required").max(120),
   availabilityStatus: z.string().trim().min(2, "Availability status is required").max(160),
@@ -56,20 +167,27 @@ export const profileSchema = z.object({
   focusAreasCard: aboutCardSchema,
   academicsCard: aboutCardSchema,
   careerPhilosophyCard: aboutCardSchema,
-  floatingTechIcons: z.array(floatingTechIconSchema).max(10),
+  aboutCards: z.array(aboutCardSchema).max(12).optional(),
+  aboutConfig: aboutSectionConfigSchema.optional(),
+  floatingTechIcons: z.array(floatingTechIconSchema).max(16),
 });
 
 export const educationSchema = z.object({
   institution: z.string().trim().min(2, "Institution name is required").max(160),
-  degree: z.string().trim().min(2, "Degree/programme is required").max(160),
+  degree: z.string().trim().max(160).optional().default(""),
   fieldOfStudy: z.string().trim().max(160).optional().default(""),
   startDate: z.string().trim().max(40).optional().default(""),
   endDate: z.string().trim().max(40).optional().default(""),
-  status: z.enum(EDUCATION_STATUSES),
+  status: z
+    .enum(["Ongoing", "Completed", "Current", "Expected"])
+    .transform((v) => (v === "Completed" ? "Completed" : "Ongoing")),
   gpaOrGrade: z.string().trim().max(60).optional().default(""),
   location: z.string().trim().max(120).optional().default(""),
   badgeText: z.string().trim().max(120).optional().default(""),
   iconKey: z.string().trim().max(40).optional().default("graduation-cap"),
+  coverImageUrl: safeUrlSchema.optional().default(""),
+  coverImagePublicId: z.string().trim().max(260).optional().default(""),
+  isVisible: z.boolean().optional().default(true),
   achievements: z.array(z.string().trim().min(1).max(240)).max(12).default([]),
   description: z.string().trim().max(1000).optional().default(""),
   order: z.coerce.number().int().min(0).max(999).default(0),
@@ -80,6 +198,7 @@ export const skillSchema = z.object({
   category: z.enum(SKILL_CATEGORIES),
   iconKey: z.string().trim().min(1).max(40).default("code"),
   iconUrl: safeUrlSchema.optional().default(""),
+  iconPublicId: z.string().trim().max(260).optional().default(""),
   isVisible: z.boolean().default(true),
   order: z.coerce.number().int().min(0).max(999).default(0),
 });
@@ -116,6 +235,7 @@ export const certificateSchema = z.object({
   filePublicId: z.string().trim().max(200).optional(),
   fileType: z.enum(["image", "pdf"]).default("image"),
   description: z.string().trim().max(600).optional().default(""),
+  isVisible: z.boolean().optional().default(true),
   order: z.coerce.number().int().min(0).max(999).default(0),
 });
 
@@ -160,6 +280,21 @@ const hexColorSchema = z
   .trim()
   .regex(/^#[0-9A-Fa-f]{6}$/, "Must be a valid 6-digit hex colour (e.g. #8B5CF6)");
 
+const optionalHexSchema = z
+  .union([z.literal(""), hexColorSchema])
+  .optional()
+  .default("");
+
+const sectionResponsiveDeviceSchema = z.object({
+  paddingY: z.string().trim().max(40).optional(),
+  align: z.enum(["inherit", "left", "center", "right"]).optional(),
+  headingScale: z.coerce.number().min(60).max(160).optional(),
+  bodyScale: z.coerce.number().min(70).max(150).optional(),
+  columns: z.coerce.number().int().min(1).max(4).optional(),
+  imagePosition: z.string().trim().max(40).optional(),
+  background: z.string().trim().max(160).optional(),
+});
+
 export const siteConfigSchema = z.object({
   appearance: z.object({
     themeMode: z.enum(["diagonal-split", "light-minimal", "dark-contrast"]),
@@ -176,6 +311,90 @@ export const siteConfigSchema = z.object({
     sectionSpacing: z.enum(["compact", "comfortable", "spacious"]),
     heroBackgroundImageUrl: safeUrlSchema.default(""),
     aboutImageUrl: safeUrlSchema.default(""),
+    extendedColors: z
+      .object({
+        backgroundColor: optionalHexSchema,
+        cardBackground: optionalHexSchema,
+        textColor: optionalHexSchema,
+        headingColor: optionalHexSchema,
+        mutedTextColor: optionalHexSchema,
+        borderColor: optionalHexSchema,
+        buttonBgColor: optionalHexSchema,
+        buttonTextColor: optionalHexSchema,
+        buttonHoverColor: optionalHexSchema,
+        hoverColor: optionalHexSchema,
+      })
+      .optional(),
+    backgroundOptions: z
+      .object({
+        type: z.enum(["solid", "gradient", "image"]).optional().default("solid"),
+        gradient: z.string().trim().max(260).optional().default(""),
+        imageUrl: safeUrlSchema.optional().default(""),
+        position: z.string().trim().max(40).optional().default("center center"),
+        scale: z.string().trim().max(30).optional().default("cover"),
+        repeat: z
+          .enum(["no-repeat", "repeat", "repeat-x", "repeat-y"])
+          .optional()
+          .default("no-repeat"),
+        overlayColor: optionalHexSchema,
+        overlayOpacity: z.coerce.number().min(0).max(100).optional().default(0),
+        blur: z.coerce.number().min(0).max(32).optional().default(0),
+      })
+      .optional(),
+    typography: z
+      .object({
+        headingFont: z
+          .enum(["playfair", "plus-jakarta", "inter", "space-grotesk", "dm-sans"])
+          .optional()
+          .default("playfair"),
+        bodySizeScale: z.coerce.number().min(75).max(140).optional().default(100),
+        headingSizeScale: z.coerce.number().min(75).max(150).optional().default(100),
+        headingWeight: z.enum(["600", "700", "800"]).optional().default("700"),
+        lineHeight: z.enum(["compact", "normal", "relaxed"]).optional().default("normal"),
+        letterSpacing: z.enum(["tight", "normal", "wide"]).optional().default("normal"),
+        textAlign: z
+          .enum(["inherit", "left", "center", "right"])
+          .optional()
+          .default("inherit"),
+        tabletScale: z.coerce.number().min(75).max(120).optional().default(95),
+        mobileScale: z.coerce.number().min(70).max(120).optional().default(90),
+      })
+      .optional(),
+    buttonOptions: z
+      .object({
+        borderColor: optionalHexSchema,
+        borderRadiusPx: z.coerce.number().min(0).max(48).optional(),
+        size: z.enum(["sm", "md", "lg"]).optional().default("md"),
+        paddingX: z.coerce.number().min(8).max(48).optional(),
+        hoverEffect: z.enum(["lift", "glow", "none"]).optional().default("glow"),
+        shadow: z.enum(["none", "soft", "strong"]).optional().default("soft"),
+      })
+      .optional(),
+    cardOptions: z
+      .object({
+        borderColor: optionalHexSchema,
+        borderRadiusPx: z.coerce.number().min(0).max(48).optional(),
+        shadow: z.enum(["none", "soft", "strong"]).optional().default("soft"),
+        paddingScale: z.enum(["compact", "normal", "spacious"]).optional().default("normal"),
+        hoverAnimation: z.enum(["lift", "subtle", "none"]).optional().default("lift"),
+        spacingScale: z.enum(["compact", "normal", "spacious"]).optional().default("normal"),
+      })
+      .optional(),
+    layoutOptions: z
+      .object({
+        containerWidth: z
+          .enum(["1280px", "1440px", "1680px", "100%"])
+          .optional()
+          .default("1680px"),
+        contentAlign: z.enum(["inherit", "left", "center"]).optional().default("inherit"),
+        gridColumns: z.coerce
+          .number()
+          .pipe(z.union([z.literal(2), z.literal(3), z.literal(4)]))
+          .optional()
+          .default(3),
+        aboutImageTransform: imageTransformSchema.optional(),
+      })
+      .optional(),
   }),
   sections: z
     .array(
@@ -185,12 +404,43 @@ export const siteConfigSchema = z.object({
         order: z.number().int().min(0).max(50),
         eyebrow: z.string().trim().max(80).default(""),
         heading: z.string().trim().max(160).default(""),
+        subtitle: z.string().trim().max(160).optional().default(""),
         description: z.string().trim().max(400).default(""),
         styleVariant: z.enum(["light", "subtle", "dark"]),
-        backgroundColor: z
-          .union([z.literal(""), hexColorSchema])
+        backgroundColor: optionalHexSchema,
+        backgroundImageUrl: safeUrlSchema.optional().default(""),
+        backgroundGradient: z.string().trim().max(260).optional().default(""),
+        backgroundPosition: z.string().trim().max(40).optional().default("center center"),
+        backgroundSize: z.string().trim().max(30).optional().default("cover"),
+        backgroundRepeat: z
+          .enum(["no-repeat", "repeat", "repeat-x", "repeat-y"])
           .optional()
-          .default(""),
+          .default("no-repeat"),
+        overlayColor: optionalHexSchema,
+        overlayOpacity: z.coerce.number().min(0).max(100).optional().default(0),
+        backdropBlur: z.coerce.number().min(0).max(32).optional().default(0),
+        paddingY: z.string().trim().max(30).optional().default(""),
+        minHeight: z.string().trim().max(30).optional().default(""),
+        containerWidth: z
+          .enum(["default", "narrow", "wide", "full"])
+          .optional()
+          .default("default"),
+        contentAlign: z
+          .enum(["inherit", "left", "center", "right"])
+          .optional()
+          .default("inherit"),
+        textColor: optionalHexSchema,
+        headingColor: optionalHexSchema,
+        accentColor: optionalHexSchema,
+        headingSizeScale: z.coerce.number().min(60).max(160).optional(),
+        bodySizeScale: z.coerce.number().min(70).max(150).optional(),
+        responsive: z
+          .object({
+            desktop: sectionResponsiveDeviceSchema.optional(),
+            tablet: sectionResponsiveDeviceSchema.optional(),
+            mobile: sectionResponsiveDeviceSchema.optional(),
+          })
+          .optional(),
       })
     )
     .min(1),

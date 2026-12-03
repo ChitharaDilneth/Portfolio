@@ -20,12 +20,14 @@ import {
 } from "@/types/portfolio";
 
 interface SecurityManagerProps {
+  mode?: "security" | "users";
   currentAdminId: string;
   currentRole: AdminRole;
   initialAdmins: AdminUserDTO[];
 }
 
 export function SecurityManager({
+  mode = "security",
   currentAdminId,
   currentRole,
   initialAdmins,
@@ -160,13 +162,18 @@ export function SecurityManager({
   return (
     <div className="space-y-8">
       <div>
-        <h2 className="text-xl font-bold text-[#111111]">Admin Security &amp; Roles</h2>
+        <h2 className="text-xl font-bold text-[#111111]">
+          {mode === "users" ? "Admin Users & Permissions" : "Security & Password"}
+        </h2>
         <p className="text-sm text-zinc-500">
-          Update your password and manage role-based administrator permissions.
+          {mode === "users"
+            ? "Create, inspect, and manage role-based administrator and editor accounts."
+            : "Update your administrator password and review authentication protections."}
         </p>
       </div>
 
-      {/* Change Password */}
+      {/* Change Password (Security View) */}
+      {mode === "security" && (
       <form
         onSubmit={handlePasswordSubmit}
         className="space-y-4 rounded-3xl border border-zinc-200 bg-white p-6"
@@ -243,9 +250,10 @@ export function SecurityManager({
           Update Password
         </button>
       </form>
+      )}
 
       {/* Role-Based Admin Management */}
-      {canManageTeam && (
+      {mode === "users" && canManageTeam && (
         <div className="space-y-4 rounded-3xl border border-zinc-200 bg-white p-6">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <h3 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-zinc-600">
@@ -319,6 +327,12 @@ export function SecurityManager({
               </tbody>
             </table>
           </div>
+        </div>
+      )}
+
+      {mode === "users" && !canManageTeam && (
+        <div className="rounded-3xl border border-zinc-200 bg-white p-6 text-sm text-zinc-600">
+          Only administrators with the <strong>admin</strong> or <strong>superadmin</strong> role can manage team accounts.
         </div>
       )}
 

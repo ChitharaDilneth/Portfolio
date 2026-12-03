@@ -70,6 +70,8 @@ export function handleApiError(error: unknown, fallbackMessage = "Internal serve
 }
 
 export function revalidatePortfolioPaths() {
+  revalidatePath("/", "layout");
+  revalidatePath("/projects/[slug]", "page");
   const paths = [
     "/",
     "/about",

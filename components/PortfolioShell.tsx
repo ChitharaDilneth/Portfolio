@@ -5,6 +5,7 @@ import { Footer } from "@/components/Footer";
 import { GalaxyBackground } from "@/components/GalaxyBackground";
 import { Navbar } from "@/components/Navbar";
 import { DEFAULT_SITE_SETTINGS } from "@/lib/default-data";
+import { buildCustomThemeCss } from "@/lib/theme-css";
 import type { ProfileDTO, SiteSettingsDTO, SocialLinkDTO } from "@/types/portfolio";
 
 interface PortfolioShellProps {
@@ -48,6 +49,11 @@ export function PortfolioShell({
 }: PortfolioShellProps) {
   const { appearance, navigation, seo, footer, visibility } = settings;
 
+  const customRadius =
+    typeof appearance.buttonOptions?.borderRadiusPx === "number"
+      ? `${appearance.buttonOptions.borderRadiusPx}px`
+      : RADIUS_MAP[appearance.buttonStyle] || "9999px";
+
   const cssVars = {
     "--cms-primary": appearance.primaryColor || "#000000",
     "--cms-secondary": appearance.secondaryColor || "#ECECEC",
@@ -57,18 +63,19 @@ export function PortfolioShell({
     "--cms-accent-light": appearance.accentLightColor || "#E4E4E7",
     "--cms-font-sans": FONT_VAR_MAP[appearance.fontFamily] || "var(--font-plus-jakarta)",
     "--cms-font-mono": MONO_VAR_MAP[appearance.monoFont] || "var(--font-jetbrains-mono)",
-    "--cms-btn-radius": RADIUS_MAP[appearance.buttonStyle] || "9999px",
+    "--cms-btn-radius": customRadius,
     "--cms-section-py": SPACING_MAP[appearance.sectionSpacing] || "5.5rem",
     fontFamily: FONT_VAR_MAP[appearance.fontFamily] || "var(--font-plus-jakarta)",
   } as CSSProperties;
 
+  const customThemeCss = buildCustomThemeCss(settings);
   const isUnavailable = !visibility.siteVisible || visibility.maintenanceMode;
 
   if (isUnavailable && !isPreviewMode) {
     return (
       <div
         style={cssVars}
-        className="relative flex min-h-screen flex-col items-center justify-center bg-[#080808] px-6 text-center text-white"
+        className="cms-shell-root relative flex min-h-screen flex-col items-center justify-center bg-[#080808] px-6 text-center text-white"
       >
         <GalaxyBackground />
         <div className="glass-card relative z-10 max-w-md rounded-3xl p-8">
@@ -99,14 +106,22 @@ export function PortfolioShell({
   return (
     <div
       style={cssVars}
-      className="relative flex min-h-screen flex-col bg-[#080808] text-white"
+      className="cms-shell-root relative flex min-h-screen flex-col bg-[#080808] text-white"
     >
+      {customThemeCss && (
+        <style id="cms-dynamic-theme">{customThemeCss}</style>
+      )}
+      <div
+        aria-hidden="true"
+        className="cms-shell-overlay pointer-events-none fixed inset-0 z-[1]"
+      />
+
       <GalaxyBackground />
 
       {isPreviewMode && (
         <div className="sticky top-0 z-[60] flex items-center justify-between gap-4 border-b border-white/15 bg-[var(--cms-accent)] px-4 py-2 text-xs font-semibold text-white">
           <span>
-            CMS Preview Mode — Viewing unpublished draft appearance &amp; layout changes
+            CMS Preview Mode — Viewing draft or historical snapshot before publishing
           </span>
           <Link
             href="/admin"

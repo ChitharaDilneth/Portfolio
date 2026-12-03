@@ -6,6 +6,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
+import { optimizeCloudinaryUrl } from "@/lib/cloudinary-url";
 import { DEFAULT_SITE_SETTINGS } from "@/lib/default-data";
 import type { NavItemConfig } from "@/types/portfolio";
 
@@ -111,9 +112,10 @@ export function Navbar({
           {logoUrl ? (
             <div className="relative h-9 w-9 overflow-hidden rounded-xl border border-black/10 bg-white/80 p-1">
               <Image
-                src={logoUrl}
+                src={optimizeCloudinaryUrl(logoUrl, { width: 120, crop: "limit" })}
                 alt={fullName}
                 fill
+                unoptimized={Boolean(logoUrl.startsWith("/uploads/"))}
                 sizes="36px"
                 className="object-contain"
               />

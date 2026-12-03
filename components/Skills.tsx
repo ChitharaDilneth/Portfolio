@@ -14,7 +14,9 @@ import {
 import Image from "next/image";
 import { useMemo, useState } from "react";
 import { EditorialCardFrame, SectionReveal } from "@/components/MotionPrimitives";
+import { SectionPurpleBackdrop } from "@/components/SectionDividerBadge";
 import { TechIcon } from "@/components/TechIcon";
+import { optimizeCloudinaryUrl } from "@/lib/cloudinary-url";
 import { resolveSectionSurface } from "@/lib/section-styles";
 import {
   SKILL_CATEGORIES,
@@ -74,9 +76,10 @@ export function Skills({ skills, sectionConfig }: SkillsProps) {
     <section
       id="skills"
       style={{ ...surfaceStyle, paddingBlock: "var(--cms-section-py)" }}
-      className="border-b border-black/[0.06]"
+      className="relative overflow-hidden"
     >
-      <div className="mx-auto w-full max-w-[1680px] px-4 sm:px-6 lg:px-10">
+      <SectionPurpleBackdrop />
+      <div className="relative z-10 mx-auto w-full max-w-[1680px] px-4 sm:px-6 lg:px-10">
         <SectionReveal>
           <EditorialCardFrame
             title={sectionConfig?.heading || "Technologies & tools in my stack"}
@@ -160,9 +163,13 @@ export function Skills({ skills, sectionConfig }: SkillsProps) {
                             <span className="relative flex h-5 w-5 shrink-0 items-center justify-center overflow-hidden text-zinc-200 transition-transform group-hover:scale-105">
                               {skill.iconUrl ? (
                                 <Image
-                                  src={skill.iconUrl}
+                                  src={optimizeCloudinaryUrl(skill.iconUrl, {
+                                    width: 64,
+                                    crop: "limit",
+                                  })}
                                   alt={skill.name}
                                   fill
+                                  unoptimized={Boolean(skill.iconUrl.startsWith("/uploads/"))}
                                   sizes="20px"
                                   className="object-contain"
                                 />

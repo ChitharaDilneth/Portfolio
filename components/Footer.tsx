@@ -30,6 +30,9 @@ export function Footer({
     .filter((item) => item.enabled)
     .sort((a, b) => a.order - b.order);
 
+  const cleanInitials =
+    (profile.initials || "CD").replace(/[<>/\s]/g, "").trim() || "CD";
+
   const scrollToTop = () => {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
@@ -40,8 +43,8 @@ export function Footer({
         <div className="grid gap-10 md:grid-cols-12">
           <div className="md:col-span-5">
             <div className="flex items-center gap-3">
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--cms-accent)]/40 bg-[var(--cms-accent)]/15 font-mono text-sm font-bold text-[var(--cms-accent-light)] shadow-[0_0_20px_rgba(149,101,255,0.25)]">
-                {profile.initials}
+              <span className="inline-flex h-10 shrink-0 items-center justify-center whitespace-nowrap rounded-xl border border-[var(--cms-accent)]/40 bg-[var(--cms-accent)]/15 px-3 font-mono text-sm font-extrabold tracking-tight text-[var(--cms-accent-light)] shadow-[0_0_20px_rgba(149,101,255,0.25)]">
+                &lt;{cleanInitials}/&gt;
               </span>
               <div>
                 <h3 className="text-lg font-bold tracking-tight text-white">

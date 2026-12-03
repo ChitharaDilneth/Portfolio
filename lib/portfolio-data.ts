@@ -1,22 +1,20 @@
 import { getAdminSession } from "@/lib/auth";
 import {
-  DEFAULT_CERTIFICATES,
-  DEFAULT_EDUCATION,
   DEFAULT_PORTFOLIO_DATA,
   DEFAULT_PROFILE,
   DEFAULT_PROJECTS,
   DEFAULT_SITE_SETTINGS,
-  DEFAULT_SKILLS,
-  DEFAULT_SOCIAL_LINKS,
 } from "@/lib/default-data";
 import { dbConnect, isDatabaseConfigured, isValidObjectId } from "@/lib/mongodb";
 import { Certificate } from "@/models/Certificate";
 import { Education } from "@/models/Education";
 import { Experience } from "@/models/Experience";
+import { MediaAsset } from "@/models/MediaAsset";
 import { Message } from "@/models/Message";
 import { Profile } from "@/models/Profile";
 import { Project } from "@/models/Project";
 import { SiteSettings } from "@/models/SiteSettings";
+import { SiteVersion } from "@/models/SiteVersion";
 import { Skill } from "@/models/Skill";
 import { SocialLink } from "@/models/SocialLink";
 import type {
@@ -27,6 +25,8 @@ import type {
   PortfolioDataDTO,
   ProfileDTO,
   ProjectDTO,
+  RecentActivityItem,
+  SiteConfigPayload,
   SiteSettingsDTO,
   SkillDTO,
   SocialLinkDTO,
@@ -64,10 +64,77 @@ export function mergeProfile(raw: unknown): ProfileDTO {
         doc.careerPhilosophyCard?.iconKey ||
         DEFAULT_PROFILE.careerPhilosophyCard.iconKey,
     },
+    aboutCards: Array.isArray(doc.aboutCards) && doc.aboutCards.length > 0
+      ? doc.aboutCards
+      : undefined,
+    aboutConfig: doc.aboutConfig ?? undefined,
+    floatingTechIcons: (() => {
+      const icons = doc.floatingTechIcons;
+      if (!Array.isArray(icons) || icons.length === 0) {
+        return DEFAULT_PROFILE.floatingTechIcons;
+      }
+      const isLegacyStarter5 =
+        icons.length === 5 &&
+        icons[0]?.iconKey === "python" &&
+        icons[1]?.iconKey === "cpu" &&
+        icons[2]?.iconKey === "typescript" &&
+        icons[3]?.iconKey === "nextjs" &&
+        icons[4]?.iconKey === "mongodb";
+      const isLegacyStarter11 =
+        icons.length === 11 &&
+        icons[0]?.iconKey === "html5" &&
+        icons[1]?.iconKey === "java" &&
+        icons[6]?.iconKey === "code" &&
+        icons[10]?.iconKey === "cc";
+      return isLegacyStarter5 || isLegacyStarter11
+        ? DEFAULT_PROFILE.floatingTechIcons
+        : icons;
+    })(),
   };
 }
 
-function mergeSettings(raw: unknown, useDraft: boolean): SiteSettingsDTO {
+function normalizeLegacyNavOrder(
+  navigation?: SiteSettingsDTO["navigation"]
+): SiteSettingsDTO["navigation"] {
+  if (!Array.isArray(navigation) || navigation.length === 0) {
+    return DEFAULT_SITE_SETTINGS.navigation;
+  }
+  const sorted = [...navigation].sort((a, b) => a.order - b.order);
+  const ids = sorted.map((n) => n.id);
+  const legacyOrder = [
+    "home",
+    "about",
+    "education",
+    "skills",
+    "projects",
+    "certificates",
+    "contact",
+  ];
+  const isLegacyDefault =
+    ids.length === legacyOrder.length &&
+    ids.every((id, idx) => id === legacyOrder[idx]);
+
+  if (!isLegacyDefault) {
+    return sorted;
+  }
+
+  const desiredOrder = [
+    "home",
+    "about",
+    "education",
+    "certificates",
+    "skills",
+    "projects",
+    "contact",
+  ];
+  const byId = new Map(sorted.map((item) => [item.id, item]));
+  return desiredOrder.map((id, idx) => ({
+    ...byId.get(id)!,
+    order: idx,
+  }));
+}
+
+export function mergeSettings(raw: unknown, useDraft: boolean): SiteSettingsDTO {
   if (!raw) return DEFAULT_SITE_SETTINGS;
   const doc = serialize<SiteSettingsDTO>(raw);
   const source = useDraft && doc.draft ? doc.draft : doc;
@@ -90,14 +157,16 @@ function mergeSettings(raw: unknown, useDraft: boolean): SiteSettingsDTO {
     _id: doc._id,
     appearance: { ...DEFAULT_SITE_SETTINGS.appearance, ...source.appearance },
     sections: mergedSections,
-    navigation:
-      Array.isArray(source.navigation) && source.navigation.length > 0
-        ? [...source.navigation].sort((a, b) => a.order - b.order)
-        : DEFAULT_SITE_SETTINGS.navigation,
+    navigation: normalizeLegacyNavOrder(source.navigation),
     seo: { ...DEFAULT_SITE_SETTINGS.seo, ...source.seo },
     footer: { ...DEFAULT_SITE_SETTINGS.footer, ...source.footer },
     visibility: { ...DEFAULT_SITE_SETTINGS.visibility, ...source.visibility },
-    draft: doc.draft ?? null,
+    draft: doc.draft
+      ? {
+          ...doc.draft,
+          navigation: normalizeLegacyNavOrder(doc.draft.navigation),
+        }
+      : null,
     hasUnpublishedChanges: Boolean(doc.hasUnpublishedChanges),
     publishedAt: doc.publishedAt,
     updatedAt: doc.updatedAt,
@@ -106,11 +175,20 @@ function mergeSettings(raw: unknown, useDraft: boolean): SiteSettingsDTO {
 
 export async function getPortfolioData(options?: {
   includeDraftPreview?: boolean;
+  previewVersionId?: string;
 }): Promise<PortfolioDataDTO> {
   let isPreviewMode = false;
-  if (options?.includeDraftPreview) {
+  let versionConfigOverride: SiteConfigPayload | null = null;
+  if (options?.includeDraftPreview || options?.previewVersionId) {
     const session = await getAdminSession();
     isPreviewMode = Boolean(session);
+    if (isPreviewMode && options?.previewVersionId && isValidObjectId(options.previewVersionId)) {
+      await dbConnect();
+      const ver = await SiteVersion.findById(options.previewVersionId).lean();
+      if (ver?.publishedConfig) {
+        versionConfigOverride = serialize<SiteConfigPayload>(ver.publishedConfig);
+      }
+    }
   }
 
   if (!isDatabaseConfigured()) {
@@ -126,7 +204,7 @@ export async function getPortfolioData(options?: {
     const [
       profileDoc,
       educationDocs,
-      skillDocs,
+      allSkillDocs,
       projectDocs,
       certificateDocs,
       experienceDocs,
@@ -135,7 +213,7 @@ export async function getPortfolioData(options?: {
     ] = await Promise.all([
       Profile.findOne().sort({ updatedAt: -1 }).lean(),
       Education.find().sort({ order: 1, createdAt: -1 }).lean(),
-      Skill.find({ isVisible: { $ne: false } }).sort({ order: 1, name: 1 }).lean(),
+      Skill.find().sort({ order: 1, name: 1 }).lean(),
       Project.find().sort({ featured: -1, order: 1, createdAt: -1 }).lean(),
       Certificate.find().sort({ order: 1, createdAt: -1 }).lean(),
       Experience.find().sort({ order: 1, createdAt: -1 }).lean(),
@@ -143,12 +221,23 @@ export async function getPortfolioData(options?: {
       SiteSettings.findOne().sort({ updatedAt: -1 }).lean(),
     ]);
 
-    const settings = mergeSettings(settingsDoc, isPreviewMode);
+    const visibleSkillDocs = allSkillDocs.filter((s) => s.isVisible !== false);
+
+    const settings = versionConfigOverride
+      ? mergeSettings(
+          {
+            ...versionConfigOverride,
+            draft: null,
+            hasUnpublishedChanges: false,
+          },
+          false
+        )
+      : mergeSettings(settingsDoc, isPreviewMode);
 
     const hasAnyDbContent = Boolean(
       profileDoc ||
         educationDocs.length ||
-        skillDocs.length ||
+        allSkillDocs.length ||
         projectDocs.length ||
         certificateDocs.length ||
         experienceDocs.length ||
@@ -165,26 +254,21 @@ export async function getPortfolioData(options?: {
 
     return {
       profile: profileDoc ? mergeProfile(profileDoc) : DEFAULT_PROFILE,
-      education: educationDocs.length
-        ? serialize<EducationDTO[]>(educationDocs)
-        : DEFAULT_EDUCATION,
-      skills: skillDocs.length ? serialize<SkillDTO[]>(skillDocs) : DEFAULT_SKILLS,
-      projects: projectDocs.length
-        ? serialize<ProjectDTO[]>(projectDocs)
-        : DEFAULT_PROJECTS,
-      certificates: certificateDocs.length
-        ? serialize<CertificateDTO[]>(certificateDocs)
-        : DEFAULT_CERTIFICATES,
+      education: serialize<EducationDTO[]>(educationDocs),
+      skills: serialize<SkillDTO[]>(visibleSkillDocs),
+      projects: serialize<ProjectDTO[]>(projectDocs),
+      certificates: serialize<CertificateDTO[]>(certificateDocs),
       experiences: serialize<ExperienceDTO[]>(experienceDocs),
-      socialLinks: socialDocs.length
-        ? serialize<SocialLinkDTO[]>(socialDocs)
-        : DEFAULT_SOCIAL_LINKS,
+      socialLinks: serialize<SocialLinkDTO[]>(socialDocs),
       settings,
       isDemoData: !profileDoc,
       isPreviewMode,
     };
   } catch (error) {
-    console.error("[Portfolio Data Error]", error);
+    console.warn(
+      "[Portfolio Data Fallback]",
+      error instanceof Error ? error.message : "Unable to reach database."
+    );
     return {
       ...DEFAULT_PORTFOLIO_DATA,
       isPreviewMode,
@@ -235,7 +319,10 @@ export async function getProjectBySlugOrId(
     }
     return null;
   } catch (error) {
-    console.error("[Project Lookup Error]", error);
+    console.warn(
+      "[Project Lookup Fallback]",
+      error instanceof Error ? error.message : "Unable to reach database."
+    );
     return (
       DEFAULT_PROJECTS.find(
         (p) => p.slug === slugOrId || p._id === slugOrId
@@ -256,6 +343,8 @@ export async function getDashboardStats(): Promise<DashboardStatsDTO> {
     messagesCount,
     unreadMessagesCount,
     socialLinksCount,
+    mediaAssetsCount,
+    versionsCount,
   ] = await Promise.all([
     Project.countDocuments(),
     Project.countDocuments({ featured: true }),
@@ -266,6 +355,8 @@ export async function getDashboardStats(): Promise<DashboardStatsDTO> {
     Message.countDocuments(),
     Message.countDocuments({ isRead: false }),
     SocialLink.countDocuments(),
+    MediaAsset.countDocuments(),
+    SiteVersion.countDocuments(),
   ]);
 
   return {
@@ -278,5 +369,82 @@ export async function getDashboardStats(): Promise<DashboardStatsDTO> {
     messagesCount,
     unreadMessagesCount,
     socialLinksCount,
+    mediaAssetsCount,
+    versionsCount,
   };
+}
+
+export async function getRecentAdminActivity(): Promise<RecentActivityItem[]> {
+  if (!isDatabaseConfigured()) return [];
+  await dbConnect();
+
+  const [latestVersions, latestMessages, latestProjects, latestMedia, latestProfile] =
+    await Promise.all([
+      SiteVersion.find()
+        .sort({ createdAt: -1 })
+        .limit(4)
+        .select("versionNumber description publishedByName createdAt")
+        .lean(),
+      Message.find()
+        .sort({ createdAt: -1 })
+        .limit(4)
+        .select("fullName subject isRead createdAt")
+        .lean(),
+      Project.find()
+        .sort({ updatedAt: -1 })
+        .limit(3)
+        .select("title category updatedAt")
+        .lean(),
+      MediaAsset.find()
+        .sort({ createdAt: -1 })
+        .limit(3)
+        .select("title category createdAt")
+        .lean(),
+      Profile.findOne().sort({ updatedAt: -1 }).select("fullName updatedAt").lean(),
+    ]);
+
+  const items: RecentActivityItem[] = [
+    ...latestVersions.map((v) => ({
+      id: `ver-${v._id.toString()}`,
+      kind: "publish" as const,
+      title: `Published Version v${v.versionNumber}`,
+      detail: `${v.description || "Site configuration"} · by ${v.publishedByName}`,
+      timestamp: new Date(v.createdAt).toISOString(),
+    })),
+    ...latestMessages.map((m) => ({
+      id: `msg-${m._id.toString()}`,
+      kind: "message" as const,
+      title: `${m.isRead ? "Message" : "Unread Message"} from ${m.fullName}`,
+      detail: m.subject,
+      timestamp: new Date(m.createdAt).toISOString(),
+    })),
+    ...latestProjects.map((p) => ({
+      id: `proj-${p._id.toString()}`,
+      kind: "project" as const,
+      title: `Project updated: ${p.title}`,
+      detail: p.category,
+      timestamp: new Date(p.updatedAt).toISOString(),
+    })),
+    ...latestMedia.map((a) => ({
+      id: `med-${a._id.toString()}`,
+      kind: "media" as const,
+      title: `Media uploaded: ${a.title}`,
+      detail: `Category: ${a.category}`,
+      timestamp: new Date(a.createdAt).toISOString(),
+    })),
+  ];
+
+  if (latestProfile?.updatedAt) {
+    items.push({
+      id: `prof-${latestProfile._id.toString()}`,
+      kind: "profile",
+      title: "Profile & About details saved",
+      detail: latestProfile.fullName,
+      timestamp: new Date(latestProfile.updatedAt).toISOString(),
+    });
+  }
+
+  return items
+    .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
+    .slice(0, 10);
 }

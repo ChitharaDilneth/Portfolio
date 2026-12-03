@@ -5,6 +5,8 @@ import { Award, Calendar, ExternalLink, Eye, FileText, X } from "lucide-react";
 import Image from "next/image";
 import { useState } from "react";
 import { SectionHeader, SectionReveal } from "@/components/MotionPrimitives";
+import { SectionPurpleBackdrop } from "@/components/SectionDividerBadge";
+import { optimizeCloudinaryUrl } from "@/lib/cloudinary-url";
 import { resolveGlassCardClass, resolveSectionSurface } from "@/lib/section-styles";
 import type {
   AppearanceSettings,
@@ -27,15 +29,20 @@ export function Certificates({
   const { surfaceStyle } = resolveSectionSurface(sectionConfig);
   const cardCls = resolveGlassCardClass(appearance);
 
-  if (certificates.length === 0) return null;
+  const visibleCertificates = certificates.filter(
+    (cert) => cert.isVisible !== false
+  );
+
+  if (visibleCertificates.length === 0) return null;
 
   return (
     <section
       id="certificates"
       style={{ ...surfaceStyle, paddingBlock: "var(--cms-section-py)" }}
-      className="border-b border-white/[0.08]"
+      className="relative overflow-hidden"
     >
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+      <SectionPurpleBackdrop />
+      <div className="relative z-10 mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <SectionReveal>
           <SectionHeader
             eyebrow={sectionConfig?.eyebrow || "Certificates & Achievements"}
@@ -49,9 +56,13 @@ export function Certificates({
           />
         </SectionReveal>
 
-        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-          {certificates.map((cert, idx) => (
-            <SectionReveal key={cert._id} delay={idx * 0.05}>
+        <div className="flex flex-wrap justify-center gap-6">
+          {visibleCertificates.map((cert, idx) => (
+            <SectionReveal
+              key={cert._id}
+              delay={idx * 0.05}
+              className="w-full md:w-[calc(50%-0.75rem)] lg:w-[calc(33.333%-1rem)] max-w-[420px]"
+            >
               <article className={`${cardCls} flex h-full flex-col overflow-hidden rounded-3xl`}>
                 <div className="relative aspect-[16/10] w-full overflow-hidden border-b border-white/10 bg-[#111111]">
                   {cert.fileType === "pdf" ? (
@@ -64,13 +75,30 @@ export function Certificates({
                       </span>
                     </div>
                   ) : (
-                    <Image
-                      src={cert.fileUrl || "/images/certificate-placeholder.svg"}
-                      alt={cert.name}
-                      fill
-                      sizes="(max-width: 768px) 100vw, 33vw"
-                      className="object-cover"
-                    />
+                    <>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={optimizeCloudinaryUrl(
+                          cert.fileUrl || "/images/certificate-placeholder.svg",
+                          { width: 480, crop: "limit" }
+                        )}
+                        alt=""
+                        aria-hidden="true"
+                        loading="lazy"
+                        className="pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover opacity-25 blur-xl"
+                      />
+                      <Image
+                        src={optimizeCloudinaryUrl(
+                          cert.fileUrl || "/images/certificate-placeholder.svg",
+                          { width: 880, crop: "limit" }
+                        )}
+                        alt={cert.name}
+                        fill
+                        unoptimized={Boolean(cert.fileUrl?.startsWith("/uploads/"))}
+                        sizes="(max-width: 768px) 100vw, 33vw"
+                        className="relative z-[1] object-contain p-2"
+                      />
+                    </>
                   )}
                   <button
                     type="button"
@@ -188,9 +216,13 @@ export function Certificates({
               ) : (
                 <div className="relative aspect-[16/11] w-full overflow-hidden rounded-2xl border border-white/10 bg-[#080808]">
                   <Image
-                    src={previewCert.fileUrl}
+                    src={optimizeCloudinaryUrl(previewCert.fileUrl, {
+                      width: 1400,
+                      crop: "limit",
+                    })}
                     alt={previewCert.name}
                     fill
+                    unoptimized={Boolean(previewCert.fileUrl?.startsWith("/uploads/"))}
                     sizes="(max-width: 768px) 95vw, 760px"
                     className="object-contain"
                   />

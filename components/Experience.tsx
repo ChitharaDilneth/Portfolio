@@ -2,6 +2,7 @@
 
 import { Briefcase, Calendar, MapPin } from "lucide-react";
 import { EditorialCardFrame, SectionReveal } from "@/components/MotionPrimitives";
+import { SectionPurpleBackdrop } from "@/components/SectionDividerBadge";
 import { resolveSectionSurface } from "@/lib/section-styles";
 import type {
   AppearanceSettings,
@@ -29,9 +30,10 @@ export function Experience({
     <section
       id="experience"
       style={{ ...surfaceStyle, paddingBlock: "var(--cms-section-py)" }}
-      className="border-b border-black/[0.06]"
+      className="relative overflow-hidden"
     >
-      <div className="mx-auto w-full max-w-[1680px] px-4 sm:px-6 lg:px-10">
+      <SectionPurpleBackdrop />
+      <div className="relative z-10 mx-auto w-full max-w-[1680px] px-4 sm:px-6 lg:px-10">
         <SectionReveal>
           <EditorialCardFrame
             title={sectionConfig?.heading || "Roles, hackathons & initiatives"}
@@ -40,9 +42,13 @@ export function Experience({
               "Academic activities, workshops, and practical experience."
             }
           >
-            <div className="mt-10 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+            <div className="mt-10 flex flex-wrap justify-center gap-5">
               {experiences.map((exp, idx) => (
-                <SectionReveal key={exp._id} delay={idx * 0.05}>
+                <SectionReveal
+                  key={exp._id}
+                  delay={idx * 0.05}
+                  className="w-full md:w-[calc(50%-0.625rem)] lg:w-[calc(33.333%-0.85rem)] max-w-[440px]"
+                >
                   <article className="glass-card-hover flex h-full flex-col justify-between rounded-2xl border border-white/[0.1] bg-[#141417]/95 p-6 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
                     <div>
                       <div className="flex flex-wrap items-center justify-between gap-2">

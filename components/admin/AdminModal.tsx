@@ -2,6 +2,7 @@
 
 import { Loader2, Trash2, X } from "lucide-react";
 import type { ReactNode } from "react";
+import { createPortal } from "react-dom";
 
 interface AdminModalProps {
   open: boolean;
@@ -18,11 +19,11 @@ export function AdminModal({
   onClose,
   children,
 }: AdminModalProps) {
-  if (!open) return null;
+  if (!open || typeof document === "undefined") return null;
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-[90] flex items-center justify-center bg-black/70 px-4 py-6 backdrop-blur-sm sm:py-10"
       onClick={onClose}
     >
       <div
@@ -47,7 +48,8 @@ export function AdminModal({
         </div>
         <div className="mt-5">{children}</div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
 
@@ -55,6 +57,7 @@ interface ConfirmDialogProps {
   open: boolean;
   title: string;
   description: string;
+  confirmLabel?: string;
   loading?: boolean;
   onCancel: () => void;
   onConfirm: () => void;
@@ -64,15 +67,16 @@ export function ConfirmDialog({
   open,
   title,
   description,
+  confirmLabel = "Confirm Delete",
   loading = false,
   onCancel,
   onConfirm,
 }: ConfirmDialogProps) {
-  if (!open) return null;
+  if (!open || typeof document === "undefined") return null;
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-[95] flex items-center justify-center bg-black/70 px-4 py-6 backdrop-blur-sm sm:py-10"
       onClick={onCancel}
     >
       <div
@@ -103,10 +107,11 @@ export function ConfirmDialog({
             className="inline-flex min-h-10 items-center gap-2 rounded-full bg-red-600 px-5 text-xs font-semibold text-white hover:bg-red-700 disabled:opacity-60"
           >
             {loading && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-            Confirm Delete
+            {confirmLabel}
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

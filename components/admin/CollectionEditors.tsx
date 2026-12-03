@@ -5,33 +5,36 @@ import {
   ArrowDown,
   ArrowUp,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Edit3,
   Eye,
   EyeOff,
   GripVertical,
   Loader2,
   Plus,
+  Search,
   Star,
   Trash2,
 } from "lucide-react";
 import Image from "next/image";
-import { useState, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
+import { useMemo, useState, type ReactNode } from "react";
 import { AdminModal, ConfirmDialog } from "@/components/admin/AdminModal";
 import { FileUploadField } from "@/components/admin/FileUploadField";
 import { useCrudCollection } from "@/components/admin/useCrudCollection";
 import { AVAILABLE_ICON_KEYS, TechIcon } from "@/components/TechIcon";
-import { ABOUT_CARD_ICON_OPTIONS } from "@/lib/about-icons";
 import {
-  EDUCATION_STATUSES,
   EXPERIENCE_TYPES,
   SKILL_CATEGORIES,
-  type CertificateDTO,
-  type EducationDTO,
   type ExperienceDTO,
   type ProjectDTO,
   type SkillDTO,
   type SocialLinkDTO,
 } from "@/types/portfolio";
+
+export { EducationManager } from "@/components/admin/EducationManager";
+export { CertificatesManager } from "@/components/admin/CertificatesManager";
 
 type ReorderCollection =
   | "education"
@@ -78,6 +81,7 @@ function CollectionManager<T extends { _id: string }>({
   renderFormFields,
   transformPayload,
 }: ManagerShellProps<T>) {
+  const router = useRouter();
   const { items, setItems, saving, deleting, feedback, setFeedback, saveItem, deleteItem } =
     useCrudCollection<T>(endpoint, initialItems, onStatsRefresh);
 
@@ -86,6 +90,39 @@ function CollectionManager<T extends { _id: string }>({
   const [draft, setDraft] = useState<Record<string, unknown>>(defaultDraft);
   const [deleteTarget, setDeleteTarget] = useState<T | null>(null);
   const [dragIndex, setDragIndex] = useState<number | null>(null);
+  const [query, setQuery] = useState("");
+  const [visibilityFilter, setVisibilityFilter] = useState<"all" | "visible" | "hidden">("all");
+  const [page, setPage] = useState(1);
+
+  const hasVisibilityField = useMemo(
+    () => items.some((item) => "isVisible" in item),
+    [items]
+  );
+
+  const filteredItems = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return items.filter((item) => {
+      if (hasVisibilityField && visibilityFilter !== "all") {
+        const visible = (item as { isVisible?: boolean }).isVisible !== false;
+        if (visibilityFilter === "visible" && !visible) return false;
+        if (visibilityFilter === "hidden" && visible) return false;
+      }
+      if (!q) return true;
+      return (
+        getLabel(item).toLowerCase().includes(q) ||
+        JSON.stringify(item).toLowerCase().includes(q)
+      );
+    });
+  }, [items, query, visibilityFilter, hasVisibilityField, getLabel]);
+
+  const PAGE_SIZE = 8;
+  const totalPages = Math.max(1, Math.ceil(filteredItems.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const pagedItems = filteredItems.slice(
+    (safePage - 1) * PAGE_SIZE,
+    safePage * PAGE_SIZE
+  );
+  const isFiltered = Boolean(query.trim()) || visibilityFilter !== "all";
 
   function openCreate() {
     setEditingId(undefined);
@@ -124,6 +161,7 @@ function CollectionManager<T extends { _id: string }>({
         setFeedback({ type: "error", text: "Failed to save new order." });
       } else {
         setFeedback({ type: "success", text: "Display order updated." });
+        router.refresh();
       }
     } catch {
       setFeedback({ type: "error", text: "Network error while saving order." });
@@ -185,9 +223,48 @@ function CollectionManager<T extends { _id: string }>({
         </div>
       )}
 
-      {items.length === 0 ? (
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-zinc-200 bg-white p-3.5">
+        <div className="relative min-w-[220px] flex-1">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setPage(1);
+            }}
+            placeholder={`Search ${title.toLowerCase()}...`}
+            className="h-9 w-full rounded-xl border border-zinc-200 bg-zinc-50 pl-9 pr-3 text-sm text-[#111111] outline-none focus:border-[#8B5CF6] focus:bg-white"
+          />
+        </div>
+        {hasVisibilityField && (
+          <div className="flex items-center gap-1 rounded-xl bg-zinc-100 p-1 text-xs font-semibold">
+            {(["all", "visible", "hidden"] as const).map((f) => (
+              <button
+                key={f}
+                type="button"
+                onClick={() => {
+                  setVisibilityFilter(f);
+                  setPage(1);
+                }}
+                className={`rounded-lg px-2.5 py-1 capitalize transition-colors ${
+                  visibilityFilter === f
+                    ? "bg-white text-[#111111] shadow-xs"
+                    : "text-zinc-600 hover:text-[#111111]"
+                }`}
+              >
+                {f}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {filteredItems.length === 0 ? (
         <div className="rounded-3xl border border-dashed border-zinc-300 bg-white p-10 text-center text-sm text-zinc-500">
-          No records yet. Click &ldquo;Add New&rdquo; to create your first entry.
+          {items.length === 0
+            ? 'No records yet. Click "Add New" to create your first entry.'
+            : "No records match the current search or filter."}
         </div>
       ) : (
         <div className="overflow-hidden rounded-3xl border border-zinc-200 bg-white">
@@ -205,10 +282,12 @@ function CollectionManager<T extends { _id: string }>({
                 </tr>
               </thead>
               <tbody className="divide-y divide-zinc-100">
-                {items.map((item, idx) => (
+                {pagedItems.map((item) => {
+                  const idx = items.findIndex((i) => i._id === item._id);
+                  return (
                   <tr
                     key={item._id}
-                    draggable={Boolean(reorderCollection)}
+                    draggable={Boolean(reorderCollection) && !isFiltered}
                     onDragStart={() => setDragIndex(idx)}
                     onDragOver={(e) => e.preventDefault()}
                     onDrop={() => handleDrop(idx)}
@@ -220,13 +299,15 @@ function CollectionManager<T extends { _id: string }>({
                       <td className="px-4 py-4">
                         <div className="inline-flex items-center gap-1">
                           <GripVertical
-                            className="h-4 w-4 cursor-grab text-zinc-400"
+                            className={`h-4 w-4 ${
+                              isFiltered ? "text-zinc-300" : "cursor-grab text-zinc-400"
+                            }`}
                             aria-hidden="true"
                           />
                           <button
                             type="button"
                             onClick={() => moveRow(idx, -1)}
-                            disabled={idx === 0}
+                            disabled={idx === 0 || isFiltered}
                             aria-label="Move up"
                             className="rounded p-1 text-zinc-500 hover:bg-zinc-200 disabled:opacity-30"
                           >
@@ -235,7 +316,7 @@ function CollectionManager<T extends { _id: string }>({
                           <button
                             type="button"
                             onClick={() => moveRow(idx, 1)}
-                            disabled={idx === items.length - 1}
+                            disabled={idx === items.length - 1 || isFiltered}
                             aria-label="Move down"
                             className="rounded p-1 text-zinc-500 hover:bg-zinc-200 disabled:opacity-30"
                           >
@@ -270,10 +351,43 @@ function CollectionManager<T extends { _id: string }>({
                       </div>
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>
+          {totalPages > 1 && (
+            <div className="flex items-center justify-between border-t border-zinc-200 bg-zinc-50/70 px-5 py-3 text-xs text-zinc-600">
+              <span>
+                Showing {(safePage - 1) * PAGE_SIZE + 1}–
+                {Math.min(safePage * PAGE_SIZE, filteredItems.length)} of{" "}
+                {filteredItems.length}
+              </span>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={safePage <= 1}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  className="inline-flex h-8 items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2.5 font-semibold text-zinc-700 hover:border-[#8B5CF6] disabled:opacity-40"
+                >
+                  <ChevronLeft className="h-3.5 w-3.5" />
+                  Prev
+                </button>
+                <span className="px-2 font-mono font-semibold">
+                  {safePage} / {totalPages}
+                </span>
+                <button
+                  type="button"
+                  disabled={safePage >= totalPages}
+                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                  className="inline-flex h-8 items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2.5 font-semibold text-zinc-700 hover:border-[#8B5CF6] disabled:opacity-40"
+                >
+                  Next
+                  <ChevronRight className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -339,212 +453,6 @@ const commaToArray = (v: unknown) =>
     .map((s) => s.trim())
     .filter(Boolean);
 
-export function EducationManager({
-  initialItems,
-  onStatsRefresh,
-}: {
-  initialItems: EducationDTO[];
-  onStatsRefresh: () => Promise<void>;
-}) {
-  return (
-    <CollectionManager<EducationDTO>
-      title="Education"
-      subtitle="Add, edit, delete, and drag-and-drop reorder academic degrees and programmes."
-      endpoint="/api/education"
-      reorderCollection="education"
-      initialItems={initialItems}
-      onStatsRefresh={onStatsRefresh}
-      getLabel={(item) => `${item.degree} — ${item.institution}`}
-      defaultDraft={() => ({
-        institution: "",
-        degree: "",
-        fieldOfStudy: "",
-        startDate: "",
-        endDate: "",
-        status: "Current",
-        gpaOrGrade: "",
-        location: "",
-        badgeText: "",
-        iconKey: "graduation-cap",
-        achievementsText: "",
-        description: "",
-        order: initialItems.length,
-      })}
-      toDraft={(item) => ({
-        institution: item.institution,
-        degree: item.degree,
-        fieldOfStudy: item.fieldOfStudy || "",
-        startDate: item.startDate,
-        endDate: item.endDate,
-        status: item.status,
-        gpaOrGrade: item.gpaOrGrade || "",
-        location: item.location || "",
-        badgeText: item.badgeText || "",
-        iconKey: item.iconKey || "graduation-cap",
-        achievementsText: item.achievements.join("\n"),
-        description: item.description || "",
-        order: item.order,
-      })}
-      transformPayload={(d) => ({
-        institution: d.institution,
-        degree: d.degree,
-        fieldOfStudy: d.fieldOfStudy,
-        startDate: d.startDate,
-        endDate: d.endDate,
-        status: d.status,
-        gpaOrGrade: d.gpaOrGrade,
-        location: d.location,
-        badgeText: d.badgeText,
-        iconKey: d.iconKey || "graduation-cap",
-        achievements: linesToArray(d.achievementsText),
-        description: d.description,
-        order: Number(d.order || 0),
-      })}
-      columns={[
-        {
-          header: "Degree",
-          render: (e) => <span className="font-semibold text-[#111111]">{e.degree}</span>,
-        },
-        { header: "Institution", render: (e) => e.institution },
-        {
-          header: "Period",
-          render: (e) =>
-            e.startDate || e.endDate
-              ? `${e.startDate || "—"} – ${e.endDate || "—"}`
-              : "—",
-        },
-        {
-          header: "Status",
-          render: (e) => (
-            <span className="rounded-full bg-[#8B5CF6]/12 px-2.5 py-0.5 text-xs font-semibold text-[#8B5CF6]">
-              {e.badgeText || e.status}
-            </span>
-          ),
-        },
-      ]}
-      renderFormFields={(d, setD) => (
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div className="sm:col-span-2">
-            <label className={labelCls}>Institution / Subtitle</label>
-            <input
-              required
-              value={String(d.institution || "")}
-              onChange={(e) => setD({ ...d, institution: e.target.value })}
-              className={inputCls}
-            />
-          </div>
-          <div>
-            <label className={labelCls}>Degree / Card Title</label>
-            <input
-              required
-              value={String(d.degree || "")}
-              onChange={(e) => setD({ ...d, degree: e.target.value })}
-              className={inputCls}
-            />
-          </div>
-          <div>
-            <label className={labelCls}>Card Icon</label>
-            <select
-              value={String(d.iconKey || "graduation-cap")}
-              onChange={(e) => setD({ ...d, iconKey: e.target.value })}
-              className={inputCls}
-            >
-              {ABOUT_CARD_ICON_OPTIONS.map((opt) => (
-                <option key={opt.key} value={opt.key}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label className={labelCls}>Field of Study</label>
-            <input
-              value={String(d.fieldOfStudy || "")}
-              onChange={(e) => setD({ ...d, fieldOfStudy: e.target.value })}
-              className={inputCls}
-            />
-          </div>
-          <div>
-            <label className={labelCls}>Bottom Pill Badge (Optional)</label>
-            <input
-              placeholder="e.g. Undergraduate or AI Focus Area"
-              value={String(d.badgeText || "")}
-              onChange={(e) => setD({ ...d, badgeText: e.target.value })}
-              className={inputCls}
-            />
-          </div>
-          <div>
-            <label className={labelCls}>Start Date (Optional)</label>
-            <input
-              placeholder="2023"
-              value={String(d.startDate || "")}
-              onChange={(e) => setD({ ...d, startDate: e.target.value })}
-              className={inputCls}
-            />
-          </div>
-          <div>
-            <label className={labelCls}>End Date (Optional)</label>
-            <input
-              placeholder="2027 (Expected)"
-              value={String(d.endDate || "")}
-              onChange={(e) => setD({ ...d, endDate: e.target.value })}
-              className={inputCls}
-            />
-          </div>
-          <div>
-            <label className={labelCls}>Academic Status</label>
-            <select
-              value={String(d.status || "Current")}
-              onChange={(e) => setD({ ...d, status: e.target.value })}
-              className={inputCls}
-            >
-              {EDUCATION_STATUSES.map((s) => (
-                <option key={s} value={s}>
-                  {s}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label className={labelCls}>GPA / Grade (Optional)</label>
-            <input
-              value={String(d.gpaOrGrade || "")}
-              onChange={(e) => setD({ ...d, gpaOrGrade: e.target.value })}
-              className={inputCls}
-            />
-          </div>
-          <div className="sm:col-span-2">
-            <label className={labelCls}>Location</label>
-            <input
-              value={String(d.location || "")}
-              onChange={(e) => setD({ ...d, location: e.target.value })}
-              className={inputCls}
-            />
-          </div>
-          <div className="sm:col-span-2">
-            <label className={labelCls}>Relevant Achievements (one per line)</label>
-            <textarea
-              rows={3}
-              value={String(d.achievementsText || "")}
-              onChange={(e) => setD({ ...d, achievementsText: e.target.value })}
-              className="w-full rounded-xl border border-zinc-300 p-3 text-sm outline-none focus:border-[#8B5CF6]"
-            />
-          </div>
-          <div className="sm:col-span-2">
-            <label className={labelCls}>Description</label>
-            <textarea
-              rows={2}
-              value={String(d.description || "")}
-              onChange={(e) => setD({ ...d, description: e.target.value })}
-              className="w-full rounded-xl border border-zinc-300 p-3 text-sm outline-none focus:border-[#8B5CF6]"
-            />
-          </div>
-        </div>
-      )}
-    />
-  );
-}
-
 export function SkillsManager({
   initialItems,
   onStatsRefresh,
@@ -566,6 +474,7 @@ export function SkillsManager({
         category: SKILL_CATEGORIES[0],
         iconKey: "code",
         iconUrl: "",
+        iconPublicId: "",
         isVisible: true,
         order: initialItems.length,
       })}
@@ -574,6 +483,7 @@ export function SkillsManager({
         category: item.category,
         iconKey: item.iconKey,
         iconUrl: item.iconUrl || "",
+        iconPublicId: item.iconPublicId || "",
         isVisible: item.isVisible !== false,
         order: item.order,
       })}
@@ -663,7 +573,9 @@ export function SkillsManager({
               accept="image/png,image/jpeg,image/webp,image/avif"
               value={String(d.iconUrl || "")}
               onChangeUrl={(url) => setD({ ...d, iconUrl: url })}
-              onUploaded={({ url }) => setD({ ...d, iconUrl: url })}
+              onUploaded={({ url, publicId }) =>
+                setD({ ...d, iconUrl: url, iconPublicId: publicId })
+              }
             />
           </div>
           <div className="flex items-center gap-2 sm:col-span-2">
@@ -873,128 +785,6 @@ export function ProjectsManager({
             <label htmlFor="project-featured-toggle" className="text-sm font-medium text-[#111111]">
               Feature this project on the portfolio
             </label>
-          </div>
-        </div>
-      )}
-    />
-  );
-}
-
-export function CertificatesManager({
-  initialItems,
-  onStatsRefresh,
-}: {
-  initialItems: CertificateDTO[];
-  onStatsRefresh: () => Promise<void>;
-}) {
-  return (
-    <CollectionManager<CertificateDTO>
-      title="Certificates"
-      subtitle="Upload and manage verified credentials, PDFs, verification links, and order."
-      endpoint="/api/certificates"
-      reorderCollection="certificates"
-      initialItems={initialItems}
-      onStatsRefresh={onStatsRefresh}
-      getLabel={(item) => item.name}
-      defaultDraft={() => ({
-        name: "",
-        issuingOrganization: "",
-        issueDate: "",
-        credentialId: "",
-        verificationUrl: "",
-        fileUrl: "/images/certificate-placeholder.svg",
-        filePublicId: "",
-        fileType: "image",
-        description: "",
-        order: initialItems.length,
-      })}
-      toDraft={(item) => ({
-        name: item.name,
-        issuingOrganization: item.issuingOrganization,
-        issueDate: item.issueDate,
-        credentialId: item.credentialId || "",
-        verificationUrl: item.verificationUrl || "",
-        fileUrl: item.fileUrl,
-        filePublicId: item.filePublicId || "",
-        fileType: item.fileType,
-        description: item.description || "",
-        order: item.order,
-      })}
-      columns={[
-        {
-          header: "Certificate",
-          render: (c) => <span className="font-semibold text-[#111111]">{c.name}</span>,
-        },
-        { header: "Issuer", render: (c) => c.issuingOrganization },
-        { header: "Date", render: (c) => c.issueDate },
-        { header: "Type", render: (c) => c.fileType.toUpperCase() },
-      ]}
-      renderFormFields={(d, setD) => (
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div className="sm:col-span-2">
-            <label className={labelCls}>Certificate Name</label>
-            <input
-              required
-              value={String(d.name || "")}
-              onChange={(e) => setD({ ...d, name: e.target.value })}
-              className={inputCls}
-            />
-          </div>
-          <div>
-            <label className={labelCls}>Issuing Organisation</label>
-            <input
-              required
-              value={String(d.issuingOrganization || "")}
-              onChange={(e) => setD({ ...d, issuingOrganization: e.target.value })}
-              className={inputCls}
-            />
-          </div>
-          <div>
-            <label className={labelCls}>Issue Date</label>
-            <input
-              required
-              placeholder="2026-06"
-              value={String(d.issueDate || "")}
-              onChange={(e) => setD({ ...d, issueDate: e.target.value })}
-              className={inputCls}
-            />
-          </div>
-          <div>
-            <label className={labelCls}>Credential ID</label>
-            <input
-              value={String(d.credentialId || "")}
-              onChange={(e) => setD({ ...d, credentialId: e.target.value })}
-              className={inputCls}
-            />
-          </div>
-          <div>
-            <label className={labelCls}>Verification URL</label>
-            <input
-              value={String(d.verificationUrl || "")}
-              onChange={(e) => setD({ ...d, verificationUrl: e.target.value })}
-              className={inputCls}
-            />
-          </div>
-          <div className="sm:col-span-2">
-            <FileUploadField
-              label="Certificate Image or PDF"
-              folder="certificates"
-              accept="image/jpeg,image/png,image/webp,image/avif,application/pdf"
-              value={String(d.fileUrl || "")}
-              onChangeUrl={(url) => setD({ ...d, fileUrl: url })}
-              onUploaded={({ url, publicId, fileType }) =>
-                setD({ ...d, fileUrl: url, filePublicId: publicId, fileType })
-              }
-            />
-          </div>
-          <div className="sm:col-span-2">
-            <label className={labelCls}>Description</label>
-            <textarea
-              rows={2}
-              value={String(d.description || "")}
-              onChange={(e) => setD({ ...d, description: e.target.value })}
-              className="w-full rounded-xl border border-zinc-300 p-3 text-sm outline-none focus:border-[#8B5CF6]"
-            />
           </div>
         </div>
       )}
